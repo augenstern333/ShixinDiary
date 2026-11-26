@@ -1,0 +1,152 @@
+package cn.shixin.diary
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun EditorScreen(vm: DiaryViewModel, onSaved: (String) -> Unit) {
+    val form = vm.input
+    var tagText by remember { mutableStateOf("") }
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(6)) { uris ->
+        vm.input = vm.input.copy(images = (vm.input.images + uris.map { it.toString() }).distinct().take(6))
+    }
+    fun pickImages() {
+        photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+    LaunchedEffect(vm.photoPickerRequested) {
+        if (vm.photoPickerRequested) {
+            vm.consumePhotoPickerRequest()
+            pickImages()
+        }
+    }
+    Column(
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        PaperCard(Modifier.padding(top = 9.dp)) {
+            OutlinedTextField(form.title, { vm.input = vm.input.copy(title = it) }, Modifier.fillMaxWidth(),
+                singleLine = true, label = { Text("标题（可选）") }, shape = RoundedCornerShape(14.dp))
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(form.body, { vm.input = vm.input.copy(body = it) }, Modifier.fillMaxWidth(),
+                minLines = 6, label = { Text("正文") }, placeholder = { Caption("今天发生了什么？") }, shape = RoundedCornerShape(14.dp))
+        }
+        PaperCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Glyph(DiaryGlyph.MOOD, tint = Accent)
+                Text("我的感受", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Mood.entries.forEach { mood ->
+                    FilterChip(
+                        selected = form.mood == mood,
+                        onClick = { vm.input = vm.input.copy(mood = if (form.mood == mood) null else mood) },
+                        label = { Text(mood.title) }
+                    )
+                }
+            }
+        }
+        PaperCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Glyph(DiaryGlyph.PHOTO, tint = Accent)
+                Text("图片", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+                TextButton(enabled = form.images.size < 6, onClick = ::pickImages) { Text("从相册选择") }
+            }
+            if (form.images.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    form.images.forEach { uri ->
+                        Box {
+                            EntryImage(uri, Modifier.size(78.dp).clip(RoundedCornerShape(12.dp)))
+                            FilledTonalIconButton(
+                                onClick = { vm.input = vm.input.copy(images = form.images - uri) },
+                                modifier = Modifier.align(Alignment.TopEnd).size(30.dp)
+                            ) { Icon(Icons.Default.Close, "移除图片", modifier = Modifier.size(17.dp)) }
+                        }
+                    }
+                }
+            }
+        }
+        PaperCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Glyph(DiaryGlyph.TAG, tint = Accent)
+                Text("标签", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                form.tags.forEach { tag ->
+                    InputChip(selected = true, onClick = { vm.input = vm.input.copy(tags = form.tags - tag) },
+                        label = { Text(tag) }, trailingIcon = { Icon(Icons.Default.Close, "移除标签", Modifier.size(13.dp)) })
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(tagText, { tagText = it }, Modifier.weight(1f),
+                    singleLine = true, placeholder = { Caption("例如：生活") }, label = { Text("添加标签") })
+                TextButton(enabled = tagText.isNotBlank(), onClick = {
+                    vm.input = vm.input.copy(tags = (form.tags + tagText.trim()).distinct())
+                    tagText = ""
+                }) { Text("添加") }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            OutlinedButton(
+                onClick = { if (vm.saveEditor(true)) onSaved("已存为草稿") },
+                modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                enabled = form.title.isNotBlank() || form.body.isNotBlank() || form.images.isNotEmpty() || form.mood != null || form.tags.isNotEmpty()
+            ) { Text("存为草稿") }
+            PrimaryButton("保存日记", { if (vm.saveEditor(false)) onSaved("日记已保存") }, form.body.isNotBlank(), Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+fun DraftsScreen(vm: DiaryViewModel, drafts: List<Draft>) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (vm.quick.isBlank() && drafts.isEmpty()) {
+            EmptyPaper("草稿箱是空的", "随手记的输入和手动保存的草稿会出现在这里。", "写日记") { vm.edit() }
+        }
+        if (vm.quick.isNotBlank()) {
+            DraftCard("首页随手记", vm.quick, onOpen = { vm.edit(fromQuick = true) }, onDelete = { vm.quick = "" })
+        }
+        drafts.forEach { draft ->
+            DraftCard(draft.input.title.ifBlank { "未完成的日记" }, draft.input.body,
+                onOpen = { vm.edit(draft = draft) }, onDelete = { vm.repository.deleteDraft(draft.id) })
+        }
+    }
+}
+
+@Composable
+private fun DraftCard(title: String, body: String, onOpen: () -> Unit, onDelete: () -> Unit) {
+    var confirm by remember { mutableStateOf(false) }
+    PaperCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).clickable(role = Role.Button, onClick = onOpen)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(body.ifBlank { "无正文" }, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            IconButton(onClick = { confirm = true }) { Icon(Icons.Default.Delete, "删除草稿", tint = Muted) }
+        }
+    }
+    if (confirm) {
+        AlertDialog(onDismissRequest = { confirm = false }, title = { Text("删除草稿？") },
+            confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text("删除") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } })
+    }
+}

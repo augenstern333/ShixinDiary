@@ -1,0 +1,8 @@
+.gradle/
+.gradle-user-home/
+.idea/
+.kotlin/
+local.properties
+**/build/
+*.iml
+/app/src/debug/res/values/app_name.local.xml
