@@ -93,15 +93,21 @@ fun ConsentScreen(vm: DiaryViewModel) {
     var confirming by remember { mutableStateOf<OnlineFeature?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Caption("以下开关用于演示授权流程，本原型不会上传日记或聊天文字。")
+        Caption("你可以随时关闭情绪分析授权。")
         OnlineFeature.entries.forEach { feature ->
             PaperCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(feature.title, style = MaterialTheme.typography.titleMedium)
-                        Caption(feature.description)
+                        Caption(when {
+                            feature == OnlineFeature.CHAT -> "伙伴聊天目前使用本地演示回复。"
+                            !vm.emotionServiceAvailable -> "当前版本未配置情绪分类服务。"
+                            else -> feature.description
+                        })
                     }
-                    Switch(checked = feature in vm.onlineFeatures, onCheckedChange = { enabled ->
+                    Switch(checked = feature in vm.onlineFeatures,
+                        enabled = feature != OnlineFeature.FINE || vm.emotionServiceAvailable,
+                        onCheckedChange = { enabled ->
                         if (enabled) confirming = feature else vm.toggle(feature, false)
                     })
                 }
@@ -112,7 +118,7 @@ fun ConsentScreen(vm: DiaryViewModel) {
         AlertDialog(
             onDismissRequest = { confirming = null },
             title = { Text("启用${feature.title}？") },
-            text = { Text("${feature.description}\n正式版可随时撤销。原型只模拟此流程。") },
+            text = { Text(if (feature == OnlineFeature.FINE) feature.description else "伙伴聊天目前使用本地演示回复。") },
             confirmButton = { TextButton(onClick = { vm.toggle(feature, true); confirming = null }) { Text("同意") } },
             dismissButton = { TextButton(onClick = { confirming = null }) { Text("取消") } }
         )

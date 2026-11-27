@@ -52,6 +52,12 @@ private val trendValues = mapOf(
 )
 private val peachLine = Color(0xFFD67554)
 private val undecided = Color(0xFFD9C6B9)
+private val emotionColors = listOf(
+    Color(0xFFF6C667), Color(0xFFE6B98A), Color(0xFFF0A579), Color(0xFFF2A496),
+    Color(0xFFDFA0BF), Color(0xFFBDCD92), Color(0xFFA7A8CC), Color(0xFF9FB9DA),
+    Color(0xFFE48470), Color(0xFFBD93B6), Color(0xFF8FA3BF), Color(0xFFAF9DB9),
+    Color(0xFF9DC5B2), Color(0xFFADB8DD)
+)
 private data class Slice(val title: String, val count: Int, val color: Color, val mood: Mood? = null)
 
 @Composable
@@ -70,15 +76,13 @@ fun ReviewScreen(vm: DiaryViewModel, entries: List<Entry>) {
     val moodSlices = moodColors.mapNotNull { (mood, color) ->
         moodCounts[mood]?.let { Slice(mood.title, it, color, mood) }
     } + listOfNotNull((records.size - moodCounts.values.sum()).takeIf { it > 0 }?.let { Slice("未标记", it, undecided) })
-    val analysisCounts = records.groupingBy {
-        if (!it.sample) "未分析" else when (it.mood) {
-            Mood.HAPPY, Mood.WARM -> "正向"
-            Mood.TIRED, Mood.SAD -> "负向"
-            else -> "中性"
-        }
-    }.eachCount()
-    val analyses = listOf("正向" to Peach, "中性" to Color(0xFFBDCD92), "负向" to Color(0xFF9FB9DA), "未分析" to undecided)
-        .map { (label, color) -> Slice(label, analysisCounts[label] ?: 0, color) }
+    val emotionCounts = records.mapNotNull { it.effectiveEmotion }.groupingBy { it }.eachCount()
+    val statusCounts = records.filter { it.effectiveEmotion == null }.groupingBy { it.emotionStatus }.eachCount()
+    val analyses = DiaryEmotion.entries.mapIndexedNotNull { index, emotion ->
+        emotionCounts[emotion]?.let { Slice(emotion.title, it, emotionColors[index]) }
+    } + EmotionStatus.entries.mapNotNull { status ->
+        statusCounts[status]?.let { Slice(status.title, it, undecided) }
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -118,10 +122,10 @@ fun ReviewScreen(vm: DiaryViewModel, entries: List<Entry>) {
                     Icon(Icons.Default.FavoriteBorder, null, tint = Accent, modifier = Modifier.size(21.dp))
                 }
                 TextButton(onClick = { showAnalysis = !showAnalysis }) {
-                    Text(if (showAnalysis) "看手选心情" else "看情感倾向", fontSize = 12.sp)
+                    Text(if (showAnalysis) "看手选心情" else "看具体情绪", fontSize = 12.sp)
                 }
             }
-            Caption(if (showAnalysis) "样例为模拟倾向，新日记显示未分析" else "按日记里手选的心情统计",
+            Caption(if (showAnalysis) "按手动修正与 AI 建议统计" else "按日记里手选的心情统计",
                 Modifier.padding(bottom = 11.dp))
             if (records.isEmpty()) {
                 Caption("这段时间还没有日记。", Modifier.padding(vertical = 9.dp))

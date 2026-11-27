@@ -97,8 +97,8 @@ fun DiaryScreen(vm: DiaryViewModel, entries: List<Entry>) {
         if (feature == null) {
             EmptyPaper("这天还没有日记", "选择其他日期，或写下一篇新日记。", "写日记") { vm.edit() }
         } else {
-            DiaryDetailCard(feature, onEdit = { vm.edit(entry = feature) },
-                onDelete = { vm.repository.delete(feature.id) })
+            DiaryDetailCard(feature, vm, onEdit = { vm.edit(entry = feature) },
+                onDelete = { vm.deleteEntry(feature.id) })
         }
 
         val history = entries.filterNot { it.id == feature?.id }
@@ -123,7 +123,7 @@ private fun WeekArrow(previous: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun DiaryDetailCard(entry: Entry, onEdit: () -> Unit, onDelete: () -> Unit) {
+fun DiaryDetailCard(entry: Entry, vm: DiaryViewModel, onEdit: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
     Box {
@@ -153,21 +153,7 @@ fun DiaryDetailCard(entry: Entry, onEdit: () -> Unit, onDelete: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(13.dp))
-            Surface(color = Color(0xFFFFEFDF), shape = RoundedCornerShape(14.dp)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                    Text("今天的情绪", style = MaterialTheme.typography.titleMedium)
-                    if (entry.sample) {
-                        Caption("演示情绪")
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            MoodBadge(entry.mood ?: Mood.CALM)
-                            MoodBadge(Mood.CALM)
-                        }
-                    } else {
-                        entry.mood?.let { MoodBadge(it, Modifier.padding(top = 4.dp)) }
-                        Caption("未分析")
-                    }
-                }
-            }
+            DiaryEmotionCard(entry, vm)
             if (entry.tags.isNotEmpty()) {
                 Caption(entry.tags.joinToString("   ") { "#$it" }, Modifier.padding(top = 8.dp))
             }
@@ -194,6 +180,68 @@ fun DiaryDetailCard(entry: Entry, onEdit: () -> Unit, onDelete: () -> Unit) {
             text = { Text("删除后，它将从日记列表中移除。") },
             confirmButton = { TextButton(onClick = { confirmingDelete = false; onDelete() }) { Text("删除") } },
             dismissButton = { TextButton(onClick = { confirmingDelete = false }) { Text("取消") } }
+        )
+    }
+}
+
+@Composable
+private fun DiaryEmotionCard(entry: Entry, vm: DiaryViewModel) {
+    var choosingEmotion by remember(entry.id) { mutableStateOf(false) }
+    Surface(color = Color(0xFFFFEFDF), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("今天的情绪", style = MaterialTheme.typography.titleMedium)
+            val manualEmotion = entry.manualEmotion
+            val modelEmotion = entry.emotionAnalysis?.emotion
+            Text(entry.effectiveEmotion?.title ?: entry.emotionStatus.title)
+            if (manualEmotion != null) {
+                Caption("手动选择")
+                modelEmotion?.let { Caption("原始分析结果 · ${it.title}") }
+            } else if (modelEmotion != null) {
+                Caption("AI 建议")
+            }
+            entry.mood?.let { Caption("记录时的心情 · ${it.title}") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { choosingEmotion = true }) {
+                    Text(if (entry.effectiveEmotion == null) "选择情绪" else "修改情绪")
+                }
+                when (entry.emotionStatus) {
+                    EmotionStatus.NOT_ANALYZED, EmotionStatus.FAILED -> {
+                        if (vm.canAnalyzeEmotion) {
+                            TextButton(onClick = { vm.analyzeEmotion(entry) }) {
+                                Text(if (entry.emotionStatus == EmotionStatus.FAILED) "重试" else "分析情绪")
+                            }
+                        } else if (vm.emotionServiceAvailable) {
+                            TextButton(onClick = { vm.open(Screen.CONSENT) }) { Text("开启情绪分析") }
+                        }
+                    }
+                    else -> Unit
+                }
+            }
+        }
+    }
+    if (choosingEmotion) {
+        AlertDialog(
+            onDismissRequest = { choosingEmotion = false },
+            title = { Text("选择主要情绪") },
+            text = {
+                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                    DiaryEmotion.entries.forEach { emotion ->
+                        TextButton(modifier = Modifier.fillMaxWidth(), onClick = {
+                            vm.repository.setManualEmotion(entry.id, emotion)
+                            choosingEmotion = false
+                        }) { Text(emotion.title) }
+                    }
+                }
+            },
+            confirmButton = {
+                if (entry.manualEmotion != null) {
+                    TextButton(onClick = {
+                        vm.repository.setManualEmotion(entry.id, null)
+                        choosingEmotion = false
+                    }) { Text("清除手动选择") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { choosingEmotion = false }) { Text("取消") } }
         )
     }
 }

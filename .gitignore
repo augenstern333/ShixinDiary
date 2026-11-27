@@ -6,3 +6,6 @@ local.properties
 **/build/
 *.iml
 /app/src/debug/res/values/app_name.local.xml
+/model/emotion/__pycache__/
+/model/emotion/base/
+/model/emotion/release/

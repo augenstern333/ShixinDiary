@@ -5,6 +5,12 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 
 enum class Screen(val title: String) {
     HOME("首页"), DIARY("日记"), REVIEW("回顾"), PARTNER("伙伴"),
@@ -13,8 +19,7 @@ enum class Screen(val title: String) {
 }
 
 enum class OnlineFeature(val title: String, val description: String) {
-    COARSE("情感倾向分析", "将日记文字发送给项目的 RoBERTa 分类服务。"),
-    FINE("具体情绪分析", "将获授权的日记文字发送给 DeepSeek 语言模型。"),
+    FINE("具体情绪分析", "启用后，保存日记或手动分析时会把正文发送给拾心情绪分类服务。"),
     CHAT("伙伴聊天", "将本条消息与必要的近期对话发送给在线语言模型。")
 }
 
@@ -26,8 +31,11 @@ data class ChatTurn(
     val createdOn: java.time.LocalDate = java.time.LocalDate.now()
 )
 
-class DiaryViewModel : ViewModel() {
-    val repository: DiaryRepository = FakeDiaryRepository()
+class DiaryViewModel(
+    val repository: DiaryRepository = FakeDiaryRepository(),
+    private val analyzer: EmotionAnalyzer? = BuildConfig.EMOTION_SERVICE_URL.takeIf(String::isNotBlank)
+        ?.let(::HttpEmotionAnalyzer)
+) : ViewModel() {
     private val stack = mutableStateListOf(Screen.HOME)
     val screen: Screen get() = stack.last()
     val canGoBack: Boolean get() = stack.size > 1 || screen != Screen.HOME
@@ -48,6 +56,9 @@ class DiaryViewModel : ViewModel() {
     var catGreeting by mutableStateOf(false)
     var onlineFeatures by mutableStateOf(emptySet<OnlineFeature>())
         private set
+    val emotionServiceAvailable: Boolean get() = analyzer != null
+    val canAnalyzeEmotion: Boolean get() = emotionServiceAvailable && OnlineFeature.FINE in onlineFeatures
+    private val emotionJobs = mutableMapOf<Long, Job>()
     var simulateChatError by mutableStateOf(false)
     var chatText by mutableStateOf("")
     val chat = mutableStateListOf<ChatTurn>()
@@ -112,7 +123,8 @@ class DiaryViewModel : ViewModel() {
     }
 
     fun saveQuick(): Boolean {
-        if (repository.save(EntryInput(body = quick)) == null) return false
+        val saved = repository.save(EntryInput(body = quick)) ?: return false
+        analyzeEmotion(saved)
         quick = ""
         return true
     }
@@ -122,6 +134,7 @@ class DiaryViewModel : ViewModel() {
             if (repository.saveDraft(input, draftId, entryId) == null) return false
         } else {
             val saved = repository.save(input, entryId) ?: return false
+            if (saved.emotionStatus == EmotionStatus.NOT_ANALYZED) analyzeEmotion(saved)
             selectDiary(saved.date, saved.id)
             draftId?.let(repository::deleteDraft)
         }
@@ -132,6 +145,40 @@ class DiaryViewModel : ViewModel() {
 
     fun toggle(feature: OnlineFeature, allowed: Boolean) {
         onlineFeatures = if (allowed) onlineFeatures + feature else onlineFeatures - feature
+        if (feature == OnlineFeature.FINE && !allowed) {
+            emotionJobs.values.forEach { it.cancel() }
+            emotionJobs.clear()
+            repository.entries.value.filter { it.emotionStatus == EmotionStatus.PENDING }.forEach {
+                repository.setEmotionAnalysis(it.id, it.bodyRevision, null)
+            }
+        }
+    }
+
+    fun analyzeEmotion(entry: Entry) {
+        val service = analyzer ?: return
+        val current = repository.entries.value.firstOrNull { it.id == entry.id } ?: return
+        if (!canAnalyzeEmotion || current.emotionStatus == EmotionStatus.PENDING) return
+        emotionJobs.remove(current.id)?.cancel()
+        repository.setEmotionAnalysis(current.id, current.bodyRevision, EmotionAnalysis(EmotionStatus.PENDING))
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val analysis = service.analyze(current.body)
+                repository.setEmotionAnalysis(current.id, current.bodyRevision, analysis)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                repository.setEmotionAnalysis(current.id, current.bodyRevision, EmotionAnalysis(EmotionStatus.FAILED))
+            } finally {
+                if (emotionJobs[current.id] == coroutineContext.job) emotionJobs.remove(current.id)
+            }
+        }
+        emotionJobs[current.id] = job
+        job.start()
+    }
+
+    fun deleteEntry(id: Long) {
+        emotionJobs.remove(id)?.cancel()
+        repository.delete(id)
     }
 
     fun openChat(prompt: String? = null) {
