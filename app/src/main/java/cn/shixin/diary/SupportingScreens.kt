@@ -15,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -70,7 +72,7 @@ fun SettingsScreen(vm: DiaryViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("AI 与隐私", style = MaterialTheme.typography.titleMedium)
-                    Caption("管理三项独立授权")
+                    Caption("管理情绪分析与伙伴聊天授权")
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
             }
@@ -106,10 +108,11 @@ fun ConsentScreen(vm: DiaryViewModel) {
                         })
                     }
                     Switch(checked = feature in vm.onlineFeatures,
+                        modifier = Modifier.semantics { contentDescription = feature.title },
                         enabled = feature != OnlineFeature.FINE || vm.emotionServiceAvailable,
                         onCheckedChange = { enabled ->
-                        if (enabled) confirming = feature else vm.toggle(feature, false)
-                    })
+                            if (enabled) confirming = feature else vm.toggle(feature, false)
+                        })
                 }
             }
         }
