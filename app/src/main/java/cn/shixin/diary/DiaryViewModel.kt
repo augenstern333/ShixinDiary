@@ -11,7 +11,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -22,10 +24,9 @@ enum class Screen(val title: String) {
     SETTINGS("设置"), CONSENT("AI 与隐私"), CHAT("小猫伙伴")
 }
 
-enum class OnlineFeature(val title: String, val description: String) {
-    COARSE("情感倾向分析", "将日记文字发送给项目的 RoBERTa 分类服务。"),
-    FINE("具体情绪分析", "将获授权的日记文字发送给项目的 MacBERT 情绪分类服务。"),
-    CHAT("伙伴聊天", "将本条消息与必要的近期对话发送给在线语言模型。")
+internal enum class OnlineFeature(val purpose: EmotionConsentKind, val title: String, val description: String) {
+    EMOTION(EmotionConsentKind.EMOTION, "日记情绪分析", "将正式日记正文和分析所需的编号发送给项目的 MacBERT 服务。"),
+    CHAT(EmotionConsentKind.AGENT_CHAT, "伙伴聊天", "接入后，将聊天消息及必要的近期对话发送给在线语言模型。")
 }
 
 data class ChatTurn(
@@ -38,6 +39,15 @@ data class ChatTurn(
 
 class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = RoomDiaryRepository.get(application)
+    private val session = EmotionSession(application)
+    internal val consentState = repository.emotions.consents.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    internal val emotionOverview = repository.emotions.overview().stateIn(
+        viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap()
+    )
+    internal var sessionConfigured by mutableStateOf(session.configured)
+        private set
+    internal val serviceConfigured = BuildConfig.EMOTION_API_URL.isNotBlank()
+    internal val serviceLocation = if (BuildConfig.DEBUG) "本机调试服务" else "项目 HTTPS 服务"
     val entries = repository.entries.catch { storageError = "无法读取本地日记。" }
     val drafts = repository.drafts.catch { storageError = "无法读取本地草稿。" }
     private val stack = mutableStateListOf(Screen.HOME)
@@ -68,8 +78,6 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     var selectedDiaryDay by mutableStateOf<java.time.LocalDate?>(null)
         private set
     var catGreeting by mutableStateOf(false)
-    var onlineFeatures by mutableStateOf(emptySet<OnlineFeature>())
-        private set
     var simulateChatError by mutableStateOf(false)
     var chatText by mutableStateOf("")
     val chat = mutableStateListOf<ChatTurn>()
@@ -97,6 +105,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
                     writtenQuick = restored
                     ready = true
                     repository.recoverImageCleanup()
+                    scheduleEmotion()
                 }
             } finally {
                 loading = false
@@ -220,6 +229,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         if (repository.publishQuick(quick) != null) {
             clearQuick()
             onSaved()
+            scheduleEmotion()
         }
     }
 
@@ -239,6 +249,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         activeDraft = null
         back()
         onSaved(if (asDraft) "已存为草稿" else "日记已保存")
+        if (!asDraft) scheduleEmotion()
     }
 
     fun deleteQuick() = write {
@@ -247,8 +258,10 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteEntry(id: String, onDeleted: () -> Unit = {}) = write {
+        val task = repository.emotions.active(id)
         repository.deleteEntry(id)
         onDeleted()
+        if (task != null) EmotionScheduling.cancel(getApplication<Application>(), listOf(task.id))
     }
 
     fun deleteDraft(id: String) = write { repository.deleteDraft(id) }
@@ -303,8 +316,48 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun toggle(feature: OnlineFeature, allowed: Boolean) {
-        onlineFeatures = if (allowed) onlineFeatures + feature else onlineFeatures - feature
+    internal fun toggle(feature: OnlineFeature, allowed: Boolean) = write {
+        val canceled = repository.emotions.setConsent(feature.purpose, allowed)
+        if (canceled.isNotEmpty()) EmotionScheduling.cancel(getApplication<Application>(), canceled)
+        if (feature == OnlineFeature.EMOTION && allowed) scheduleEmotion()
+    }
+
+    internal fun replaceEmotionSession(token: String) = write {
+        try {
+            if (token.isBlank()) session.clear() else session.save(token.trim())
+            sessionConfigured = session.configured
+            scheduleEmotion()
+        } catch (_: java.security.GeneralSecurityException) {
+            storageError = "设备无法保存连接凭据，请重试。"
+        } catch (_: IllegalStateException) {
+            storageError = "设备无法保存连接凭据，请重试。"
+        }
+    }
+
+    internal fun analyze(entry: Entry) = write {
+        if (!serviceConfigured || !sessionConfigured) {
+            storageError = "请先在「AI 与隐私」配置情绪分析服务。"
+        } else if (repository.emotions.request(entry.id) == null) {
+            storageError = "请先允许日记情绪分析。"
+        } else {
+            scheduleEmotion()
+        }
+    }
+
+    internal fun correct(entry: Entry, kind: CorrectionKind, label: EmotionLabel? = null) = write {
+        if (!repository.emotions.correct(entry.id, entry.contentVersion, entry.contentHash, kind, label)) {
+            storageError = "正文版本已变化，请重新打开日记后再修正。"
+        }
+    }
+
+    internal fun emotionHistory(diaryId: String) = repository.emotions.history(diaryId)
+
+    private suspend fun scheduleEmotion() {
+        try {
+            EmotionScheduling.enqueue(getApplication<Application>(), repository.emotions.active())
+        } catch (_: IllegalStateException) {
+            storageError = "分析任务已保存，将在下次打开应用时恢复。"
+        }
     }
 
     fun openChat(prompt: String? = null) {

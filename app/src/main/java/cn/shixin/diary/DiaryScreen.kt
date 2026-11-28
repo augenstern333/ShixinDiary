@@ -96,7 +96,7 @@ fun DiaryScreen(vm: DiaryViewModel, entries: List<Entry>) {
         if (feature == null) {
             EmptyPaper("这天还没有日记", "选择其他日期，或写下一篇新日记。", "写日记") { vm.edit() }
         } else {
-            DiaryDetailCard(feature, onEdit = { vm.edit(entry = feature) },
+            DiaryDetailCard(vm, feature, onEdit = { vm.edit(entry = feature) },
                 onDelete = { vm.deleteEntry(feature.id) })
         }
 
@@ -122,7 +122,7 @@ private fun WeekArrow(previous: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun DiaryDetailCard(entry: Entry, onEdit: () -> Unit, onDelete: () -> Unit) {
+fun DiaryDetailCard(vm: DiaryViewModel, entry: Entry, onEdit: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
     Box {
@@ -155,7 +155,7 @@ fun DiaryDetailCard(entry: Entry, onEdit: () -> Unit, onDelete: () -> Unit) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Text("今天的情绪", style = MaterialTheme.typography.titleMedium)
                     entry.mood?.let { MoodBadge(it, Modifier.padding(top = 4.dp)) }
-                    Caption("情感倾向未分析")
+                    EmotionDetail(vm, entry)
                 }
             }
             if (entry.tags.isNotEmpty()) {

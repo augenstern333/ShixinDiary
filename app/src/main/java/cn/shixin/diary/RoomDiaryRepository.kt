@@ -19,6 +19,7 @@ internal class RoomDiaryRepository(
     private val files: DiaryImages
 ) {
     private val dao = database.dao()
+    val emotions = EmotionStore(database)
     private val writes = Mutex()
     val entries = dao.diaries().map { rows -> rows.map(DiaryRecord::toEntry) }
     val drafts = dao.drafts().map { rows -> rows.map(DraftRecord::toDraft) }
@@ -118,6 +119,7 @@ internal class RoomDiaryRepository(
         val assets = mediaFor(draft.images.orderedPaths(), diaryId = row.id)
         val names = decodeTags(draft.row.tags).map(String::trim).filter(String::isNotEmpty).distinct()
         dao.putDiary(row)
+        emotions.onPublished(row, previous?.body != body)
         dao.clearDiaryMedia(row.id)
         dao.putMedia(assets)
         dao.clearTags(row.id)
@@ -155,7 +157,8 @@ internal class RoomDiaryRepository(
 
         @Synchronized fun get(context: Context): RoomDiaryRepository = instance ?: run {
             val app = context.applicationContext
-            val db = Room.databaseBuilder(app, DiaryDatabase::class.java, "shixin-journal.db").build()
+            val db = Room.databaseBuilder(app, DiaryDatabase::class.java, "shixin-journal.db")
+                .addMigrations(MIGRATION_1_2).build()
             RoomDiaryRepository(db, DiaryImages(app.contentResolver, File(app.filesDir, IMAGE_DIRECTORY)))
                 .also { instance = it }
         }

@@ -70,7 +70,13 @@ fun ReviewScreen(vm: DiaryViewModel, entries: List<Entry>) {
     val moodSlices = moodColors.mapNotNull { (mood, color) ->
         moodCounts[mood]?.let { Slice(mood.title, it, color, mood) }
     } + listOfNotNull((records.size - moodCounts.values.sum()).takeIf { it > 0 }?.let { Slice("未标记", it, undecided) })
-    val analyses = listOf(Slice("未分析", records.size, undecided))
+    val outcomes by vm.emotionOverview.collectAsState()
+    val emotionCounts = records.emotionBuckets(outcomes)
+    val emotionColors = moodColors.values.toList()
+    val analyses = (EmotionLabel.entries.map { it.title } + listOf("无明显情绪", "无法判断", "未分析"))
+        .mapIndexedNotNull { index, title ->
+            emotionCounts[title]?.let { Slice(title, it, if (index < EmotionLabel.entries.size) emotionColors[index % emotionColors.size] else undecided) }
+        }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -110,10 +116,10 @@ fun ReviewScreen(vm: DiaryViewModel, entries: List<Entry>) {
                     Icon(Icons.Default.FavoriteBorder, null, tint = Accent, modifier = Modifier.size(21.dp))
                 }
                 TextButton(onClick = { showAnalysis = !showAnalysis }) {
-                    Text(if (showAnalysis) "看手选心情" else "看情感倾向", fontSize = 12.sp)
+                    Text(if (showAnalysis) "看手选心情" else "看主要情绪", fontSize = 12.sp)
                 }
             }
-            Caption(if (showAnalysis) "情感倾向尚未接入，日记计入「未分析」" else "按日记里手选的心情统计",
+            Caption(if (showAnalysis) "按整篇主要情绪统计，每篇日记计一次" else "按日记里手选的心情统计",
                 Modifier.padding(bottom = 11.dp))
             if (records.isEmpty()) {
                 Caption("这段时间还没有日记。", Modifier.padding(vertical = 9.dp))
@@ -123,7 +129,7 @@ fun ReviewScreen(vm: DiaryViewModel, entries: List<Entry>) {
         }
 
         PaperCard(innerPadding = PaddingValues(13.dp)) {
-            SectionTitle("${period}心情趋势") { Glyph(DiaryGlyph.CHART, tint = Accent, modifier = Modifier.size(21.dp)) }
+            SectionTitle(if (showAnalysis) "${period}主要情绪变化" else "${period}心情趋势") { Glyph(DiaryGlyph.CHART, tint = Accent, modifier = Modifier.size(21.dp)) }
             val spans = (0 until days).chunked(if (month) 5 else 1)
             val points = spans.map { span ->
                 val start = from.plusDays(span.first().toLong())
@@ -132,7 +138,19 @@ fun ReviewScreen(vm: DiaryViewModel, entries: List<Entry>) {
                     .mapNotNull { trendValues[it.mood] }
                 values.takeIf { it.isNotEmpty() }?.average()?.toFloat()
             }
-            if (points.none { it != null }) {
+            if (showAnalysis) {
+                val groups = spans.mapNotNull { span ->
+                    val start = from.plusDays(span.first().toLong())
+                    val end = from.plusDays(span.last().toLong())
+                    val counts = records.filter { !it.date.isBefore(start) && !it.date.isAfter(end) }.emotionBuckets(outcomes)
+                    if (counts.isEmpty()) null else start to counts
+                }
+                if (groups.isEmpty()) Caption("这段时间还没有日记。", Modifier.padding(top = 10.dp))
+                groups.forEach { (date, counts) ->
+                    val summary = counts.entries.sortedByDescending { it.value }.joinToString(" · ") { "${it.key} ${it.value}" }
+                    Caption("${date.format(shortDate)}  $summary", Modifier.padding(top = 5.dp))
+                }
+            } else if (points.none { it != null }) {
                 Caption("有心情标记的日记会出现在这里。", Modifier.padding(top = 10.dp))
             } else {
                 Caption(if (month) "按 5 天汇总手选心情" else "按天展示手选心情", Modifier.padding(top = 5.dp))

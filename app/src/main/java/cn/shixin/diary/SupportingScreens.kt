@@ -15,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -70,7 +72,7 @@ fun SettingsScreen(vm: DiaryViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("AI 与隐私", style = MaterialTheme.typography.titleMedium)
-                    Caption("管理三项独立授权")
+                    Caption("管理日记情绪分析与伙伴聊天授权")
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
             }
@@ -84,36 +86,98 @@ fun SettingsScreen(vm: DiaryViewModel) {
                 Switch(vm.simulateChatError, { vm.simulateChatError = it })
             }
         }
-        Caption("拾心 M1-A · 日记和草稿保存在本机。")
+        Caption("拾心 · 日记和草稿保存在本机。")
     }
 }
 
 @Composable
 fun ConsentScreen(vm: DiaryViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var localNetworkAllowed by remember { mutableStateOf(canReachLocalEmotionService(context)) }
+    val localNetworkRequest = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted -> localNetworkAllowed = granted }
+    val permissions by vm.consentState.collectAsState()
     var confirming by remember { mutableStateOf<OnlineFeature?>(null) }
+    var editingSession by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Caption("在线 AI 尚未接入。以下设置用于预览授权流程。")
+        Caption("两项授权相互独立。你可以随时关闭情绪分析。")
         OnlineFeature.entries.forEach { feature ->
             PaperCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(feature.title, style = MaterialTheme.typography.titleMedium)
-                        Caption(feature.description)
+                        Caption(if (feature == OnlineFeature.CHAT) "伙伴聊天仍使用本地演示回复。" else feature.description)
+                        if (feature == OnlineFeature.EMOTION) Caption(vm.serviceLocation)
                     }
-                    Switch(checked = feature in vm.onlineFeatures, onCheckedChange = { enabled ->
-                        if (enabled) confirming = feature else vm.toggle(feature, false)
-                    })
+                    Switch(
+                        checked = permissions.any { it.purpose == feature.purpose.key && it.granted },
+                        enabled = !vm.busy && feature == OnlineFeature.EMOTION,
+                        modifier = Modifier.semantics { contentDescription = feature.title },
+                        onCheckedChange = { enabled -> if (enabled) confirming = feature else vm.toggle(feature, false) }
+                    )
                 }
             }
         }
+        PaperCard {
+            Text("情绪分析服务", style = MaterialTheme.typography.titleMedium)
+            Caption(when {
+                !vm.serviceConfigured -> "这个安装包尚未配置项目服务。"
+                vm.sessionConfigured -> "已保存连接凭据，凭据过期后可更换。"
+                else -> "需要项目提供的限期连接凭据。"
+            })
+            if (vm.serviceConfigured && !localNetworkAllowed) {
+                Caption("Android 需要本地网络权限才能连接模拟器宿主机。")
+                TextButton(onClick = { localNetworkRequest.launch(LOCAL_EMOTION_PERMISSION) }) {
+                    Text("允许访问本机服务")
+                }
+            }
+            if (vm.serviceConfigured) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(enabled = !vm.busy, onClick = { editingSession = true }) { Text("填写连接凭据") }
+                    if (vm.sessionConfigured) TextButton(enabled = !vm.busy, onClick = { vm.replaceEmotionSession("") }) { Text("移除凭据") }
+                }
+            }
+        }
+    }
+    if (editingSession) {
+        var token by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { editingSession = false },
+            title = { Text("连接情绪分析服务") },
+            text = {
+                OutlinedTextField(
+                    token, { token = it }, singleLine = true, label = { Text("连接凭据") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Password
+                    ),
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = EmotionSession.TOKEN.matches(token.trim()), onClick = {
+                    vm.replaceEmotionSession(token.trim())
+                    editingSession = false
+                }) { Text("保存凭据") }
+            },
+            dismissButton = { TextButton(onClick = { editingSession = false }) { Text("取消") } }
+        )
     }
     confirming?.let { feature ->
         AlertDialog(
             onDismissRequest = { confirming = null },
             title = { Text("启用${feature.title}？") },
-            text = { Text("${feature.description}\n正式版可随时撤销。原型只模拟此流程。") },
-            confirmButton = { TextButton(onClick = { vm.toggle(feature, true); confirming = null }) { Text("同意") } },
+            text = { Text("${feature.description}\n处理位置为${vm.serviceLocation}。草稿、图片和标签留在本机。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.toggle(feature, true)
+                    confirming = null
+                    if (feature == OnlineFeature.EMOTION && !localNetworkAllowed) {
+                        localNetworkRequest.launch(LOCAL_EMOTION_PERMISSION)
+                    }
+                }) { Text("同意") }
+            },
             dismissButton = { TextButton(onClick = { confirming = null }) { Text("取消") } }
         )
     }

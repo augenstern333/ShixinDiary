@@ -14,10 +14,23 @@
 
 ## 当前进度
 
-M1-A 提供离线日记、自动草稿、应用私有图片、标签、标题和正文搜索、周/月基础回顾。正式日记和草稿写入 Room，手选心情独立统计。情感倾向显示「未分析」，伙伴界面保留 M0 的本地演示。
+M1-A 的日记、自动草稿、图片、标签和搜索继续使用 Room 本地数据。M1-B 使用 MacBERT 提供主要情绪分析，伙伴回复仍为本地演示。
 
-## M1-A 模拟器验收
+## M1-B 本机联调
 
-Debug 安装名称为「拾心 M1-A」，应用 ID 为 `cn.shixin.diary.m1a`。可以和原型并存，使用单独的数据目录。
+M1-B 通过项目 App API 使用组员交付的 `emotion_diary_v1` MacBERT 模型。日记保存后，WorkManager 按授权调度整篇分析。用户可修正主情绪、标记无明显情绪或撤销纠正。周/月回顾独立统计模型结果和手选心情。
 
-连接模拟器后运行 `.\gradlew.bat :app:connectedDebugAndroidTest`，可验证 Room 重开恢复、草稿转正、正文版本与哈希、图片顺序和清理。当前分支建立首个正式 Room schema，后续变更 schema 时须添加对应的 Migration 和迁移测试。
+1. 解压 [模型发布包](https://github.com/augenstern333/ShixinDiary/releases/tag/emotion_diary_v1)，按包内说明准备 Python 3.10 和依赖。在模型目录运行 `python serve.py --device cpu --port 8000`。
+2. 在另一 PowerShell 窗口从本仓库根目录启动 App API。在本机生成短时凭据，并直接复制到剪贴板。
+
+   ```powershell
+   $env:SHIXIN_EMOTION_SESSION_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(30))"
+   Set-Clipboard -Value $env:SHIXIN_EMOTION_SESSION_TOKEN
+   python -B backend/emotion_api.py --port 8001
+   ```
+
+3. 模拟器 Debug 版使用 `10.0.2.2:8001`。打开「设置 → AI 与隐私」，填写连接凭据并单独开启「日记情绪分析」。Android 17 模拟器首次访问本机服务时还需同意系统本地网络权限。旧日记可在详情主动分析，新日记及修改后的正文会自动排队。服务和凭据重新启动后，需更新 App 中的凭据。
+
+两个 Python 服务只监听宿主机回环地址。发行版可通过 `-PshixinEmotionApiUrl=https://服务域名` 配置地址，默认在线模式不可用。公网部署需另行提供 HTTPS 和正式的会话签发。开发凭据请留在本机，不写入工程配置或 Git。
+
+本机接口测试可运行 `python -B -m unittest discover -s backend -v`。Android 迁移和回归测试可运行 `.\gradlew.bat :app:connectedDebugAndroidTest`。 真实联调用例 `LiveMacBertTest` 默认跳过，启动两项本机服务后，单独运行该用例并通过 instrumentation 参数 `loopbackSession` 提供临时凭据。Room v2 通过显式迁移保留 M1-A 数据，Debug 应用 ID 仍为 `cn.shixin.diary.m1a`，安装名称为「拾心 M1-B」。

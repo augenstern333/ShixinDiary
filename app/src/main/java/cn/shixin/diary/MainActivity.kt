@@ -140,7 +140,7 @@ fun ShixinApp(vm: DiaryViewModel) {
                     val entry = entries.firstOrNull { it.id == vm.detailId }
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                         if (entry == null) EmptyPaper("这篇日记已移除", "可以返回查看其他日记。", "返回", vm::back)
-                        else DiaryDetailCard(entry, { vm.edit(entry = entry) }, {
+                        else DiaryDetailCard(vm, entry, { vm.edit(entry = entry) }, {
                             vm.deleteEntry(entry.id) {
                                 vm.back()
                                 toast("日记已删除")
