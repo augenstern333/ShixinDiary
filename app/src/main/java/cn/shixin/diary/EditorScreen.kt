@@ -27,7 +27,7 @@ fun EditorScreen(vm: DiaryViewModel, onSaved: (String) -> Unit) {
     val form = vm.input
     var tagText by remember { mutableStateOf("") }
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(6)) { uris ->
-        vm.input = vm.input.copy(images = (vm.input.images + uris.map { it.toString() }).distinct().take(6))
+        vm.addPhotos(uris)
     }
     fun pickImages() {
         photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -43,11 +43,11 @@ fun EditorScreen(vm: DiaryViewModel, onSaved: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         PaperCard(Modifier.padding(top = 9.dp)) {
-            OutlinedTextField(form.title, { vm.input = vm.input.copy(title = it) }, Modifier.fillMaxWidth(),
-                singleLine = true, label = { Text("标题（可选）") }, shape = RoundedCornerShape(14.dp))
+            OutlinedTextField(form.title, { vm.changeInput(vm.input.copy(title = it)) }, Modifier.fillMaxWidth(),
+                enabled = !vm.busy, singleLine = true, label = { Text("标题（可选）") }, shape = RoundedCornerShape(14.dp))
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(form.body, { vm.input = vm.input.copy(body = it) }, Modifier.fillMaxWidth(),
-                minLines = 6, label = { Text("正文") }, placeholder = { Caption("今天发生了什么？") }, shape = RoundedCornerShape(14.dp))
+            OutlinedTextField(form.body, { vm.changeInput(vm.input.copy(body = it)) }, Modifier.fillMaxWidth(),
+                enabled = !vm.busy, minLines = 6, label = { Text("正文") }, placeholder = { Caption("今天发生了什么？") }, shape = RoundedCornerShape(14.dp))
         }
         PaperCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -58,7 +58,7 @@ fun EditorScreen(vm: DiaryViewModel, onSaved: (String) -> Unit) {
                 Mood.entries.forEach { mood ->
                     FilterChip(
                         selected = form.mood == mood,
-                        onClick = { vm.input = vm.input.copy(mood = if (form.mood == mood) null else mood) },
+                        onClick = { vm.changeInput(vm.input.copy(mood = if (form.mood == mood) null else mood)) },
                         label = { Text(mood.title) }
                     )
                 }
@@ -68,7 +68,7 @@ fun EditorScreen(vm: DiaryViewModel, onSaved: (String) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Glyph(DiaryGlyph.PHOTO, tint = Accent)
                 Text("图片", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
-                TextButton(enabled = form.images.size < 6, onClick = ::pickImages) { Text("从相册选择") }
+                TextButton(enabled = form.images.size < 6 && !vm.busy, onClick = ::pickImages) { Text("从相册选择") }
             }
             if (form.images.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -76,7 +76,7 @@ fun EditorScreen(vm: DiaryViewModel, onSaved: (String) -> Unit) {
                         Box {
                             EntryImage(uri, Modifier.size(78.dp).clip(RoundedCornerShape(12.dp)))
                             FilledTonalIconButton(
-                                onClick = { vm.input = vm.input.copy(images = form.images - uri) },
+                                onClick = { vm.changeInput(vm.input.copy(images = form.images - uri)) },
                                 modifier = Modifier.align(Alignment.TopEnd).size(30.dp)
                             ) { Icon(Icons.Default.Close, "移除图片", modifier = Modifier.size(17.dp)) }
                         }
@@ -91,26 +91,26 @@ fun EditorScreen(vm: DiaryViewModel, onSaved: (String) -> Unit) {
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 form.tags.forEach { tag ->
-                    InputChip(selected = true, onClick = { vm.input = vm.input.copy(tags = form.tags - tag) },
+                    InputChip(selected = true, onClick = { vm.changeInput(vm.input.copy(tags = form.tags - tag)) },
                         label = { Text(tag) }, trailingIcon = { Icon(Icons.Default.Close, "移除标签", Modifier.size(13.dp)) })
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(tagText, { tagText = it }, Modifier.weight(1f),
                     singleLine = true, placeholder = { Caption("例如：生活") }, label = { Text("添加标签") })
-                TextButton(enabled = tagText.isNotBlank(), onClick = {
-                    vm.input = vm.input.copy(tags = (form.tags + tagText.trim()).distinct())
+                TextButton(enabled = tagText.isNotBlank() && !vm.busy, onClick = {
+                    vm.changeInput(vm.input.copy(tags = (form.tags + tagText.trim()).distinct()))
                     tagText = ""
                 }) { Text("添加") }
             }
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             OutlinedButton(
-                onClick = { if (vm.saveEditor(true)) onSaved("已存为草稿") },
+                onClick = { vm.saveEditor(true, onSaved) },
                 modifier = Modifier.weight(1f).heightIn(min = 46.dp),
-                enabled = form.title.isNotBlank() || form.body.isNotBlank() || form.images.isNotEmpty() || form.mood != null || form.tags.isNotEmpty()
+                enabled = form.hasContent && !vm.busy
             ) { Text("存为草稿") }
-            PrimaryButton("保存日记", { if (vm.saveEditor(false)) onSaved("日记已保存") }, form.body.isNotBlank(), Modifier.weight(1f))
+            PrimaryButton("保存日记", { vm.saveEditor(false, onSaved) }, form.body.isNotBlank() && !vm.busy, Modifier.weight(1f))
         }
     }
 }
@@ -120,14 +120,14 @@ fun DraftsScreen(vm: DiaryViewModel, drafts: List<Draft>) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (vm.quick.isBlank() && drafts.isEmpty()) {
-            EmptyPaper("草稿箱是空的", "随手记的输入和手动保存的草稿会出现在这里。", "写日记") { vm.edit() }
+            EmptyPaper("草稿箱是空的", "随手记和自动保存的草稿会出现在这里。", "写日记") { vm.edit() }
         }
         if (vm.quick.isNotBlank()) {
-            DraftCard("首页随手记", vm.quick, onOpen = { vm.edit(fromQuick = true) }, onDelete = { vm.quick = "" })
+            DraftCard("首页随手记", vm.quick, onOpen = { vm.edit(fromQuick = true) }, onDelete = vm::deleteQuick)
         }
         drafts.forEach { draft ->
             DraftCard(draft.input.title.ifBlank { "未完成的日记" }, draft.input.body,
-                onOpen = { vm.edit(draft = draft) }, onDelete = { vm.repository.deleteDraft(draft.id) })
+                onOpen = { vm.edit(draft = draft) }, onDelete = { vm.deleteDraft(draft.id) })
         }
     }
 }

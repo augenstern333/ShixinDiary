@@ -14,6 +14,10 @@
 
 ## 当前进度
 
-M0 包含随手记、草稿箱、日记编辑与选图、搜索、周/月回顾、伙伴聊天和授权原型。日记和设置暂存在内存，伙伴回复与样例倾向为模拟数据。M1 计划接入 Room 和 RoBERTa，M2 接入 DeepSeek。
+M1-A 提供离线日记、自动草稿、应用私有图片、标签、标题和正文搜索、周/月基础回顾。正式日记和草稿写入 Room，手选心情独立统计。情感倾向显示「未分析」，伙伴界面保留 M0 的本地演示。
 
-课程演示时可在本地创建 `app/src/debug/res/values/app_name.local.xml`，覆盖 `app_name` 为老师要求的标题。该文件已加入 Git 忽略规则。
+## M1-A 模拟器验收
+
+Debug 安装名称为「拾心 M1-A」，应用 ID 为 `cn.shixin.diary.m1a`。可以和原型并存，使用单独的数据目录。
+
+连接模拟器后运行 `.\gradlew.bat :app:connectedDebugAndroidTest`，可验证 Room 重开恢复、草稿转正、正文版本与哈希、图片顺序和清理。当前分支建立首个正式 Room schema，后续变更 schema 时须添加对应的 Migration 和迁移测试。

@@ -22,6 +22,7 @@ import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val diary by lazy { ViewModelProvider(this)[DiaryViewModel::class.java] }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val clear = android.graphics.Color.TRANSPARENT
@@ -29,8 +30,12 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(clear, clear),
             navigationBarStyle = SystemBarStyle.light(clear, clear)
         )
-        val diary = ViewModelProvider(this)[DiaryViewModel::class.java]
         setContent { DiaryTheme { ShixinApp(diary) } }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        diary.flushDrafts()
     }
 }
 
@@ -45,8 +50,8 @@ private val tabs = listOf(
 @Composable
 fun ShixinApp(vm: DiaryViewModel) {
     val screen = vm.screen
-    val entries by vm.repository.entries.collectAsState()
-    val drafts by vm.repository.drafts.collectAsState()
+    val entries by vm.entries.collectAsState(initial = emptyList())
+    val drafts by vm.drafts.collectAsState(initial = emptyList())
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -60,9 +65,14 @@ fun ShixinApp(vm: DiaryViewModel) {
         }
     }
 
+    LaunchedEffect(vm.storageError) {
+        vm.storageError?.let {
+            vm.clearError()
+            toast(it)
+        }
+    }
     val onBack: () -> Unit = {
-        if (screen == Screen.EDIT && vm.leaveEditor()) toast("已存为草稿")
-        else if (screen != Screen.EDIT) vm.back()
+        if (screen == Screen.EDIT) vm.leaveEditor(toast) else vm.back()
     }
     BackHandler(enabled = vm.canGoBack, onBack = onBack)
     Scaffold(
@@ -108,6 +118,13 @@ fun ShixinApp(vm: DiaryViewModel) {
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            if (!vm.ready) {
+                Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    if (vm.loading) CircularProgressIndicator()
+                    else EmptyPaper("无法打开本地日记", "可以重试读取。", "重试", vm::loadDrafts)
+                }
+                return@Box
+            }
             when (screen) {
                 Screen.HOME -> HomeScreen(vm, entries, drafts) { toast("日记已保存") }
                 Screen.DIARY -> DiaryScreen(vm, entries)
@@ -116,7 +133,7 @@ fun ShixinApp(vm: DiaryViewModel) {
                 Screen.CHAT -> ChatScreen(vm)
                 Screen.DRAFTS -> DraftsScreen(vm, drafts)
                 Screen.EDIT -> EditorScreen(vm, toast)
-                Screen.SEARCH -> SearchScreen(vm, entries)
+                Screen.SEARCH -> SearchScreen(vm)
                 Screen.SETTINGS -> SettingsScreen(vm)
                 Screen.CONSENT -> ConsentScreen(vm)
                 Screen.DETAIL -> {
@@ -124,9 +141,10 @@ fun ShixinApp(vm: DiaryViewModel) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                         if (entry == null) EmptyPaper("这篇日记已移除", "可以返回查看其他日记。", "返回", vm::back)
                         else DiaryDetailCard(entry, { vm.edit(entry = entry) }, {
-                            vm.repository.delete(entry.id)
-                            vm.back()
-                            toast("日记已删除")
+                            vm.deleteEntry(entry.id) {
+                                vm.back()
+                                toast("日记已删除")
+                            }
                         })
                     }
                 }

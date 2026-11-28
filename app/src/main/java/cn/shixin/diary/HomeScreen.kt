@@ -71,7 +71,7 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
-                    value = vm.quick, onValueChange = { vm.quick = it },
+                    value = vm.quick, onValueChange = vm::changeQuick, enabled = !vm.busy,
                     modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 6,
                     placeholder = { Caption("写下此刻的心情、想法或发生的事…") },
                     shape = RoundedCornerShape(16.dp),
@@ -83,7 +83,7 @@ fun HomeScreen(
                     Shortcut(DiaryGlyph.PHOTO, "添加图片") { vm.edit(fromQuick = true, pickImages = true) }
                     Shortcut(DiaryGlyph.TAG, "添加标签") { vm.edit(fromQuick = true) }
                     Spacer(Modifier.weight(1f))
-                    PrimaryButton("保存日记", onClick = { if (vm.saveQuick()) onSaved() }, enabled = vm.quick.isNotBlank())
+                    PrimaryButton("保存日记", onClick = { vm.saveQuick(onSaved) }, enabled = vm.quick.isNotBlank() && !vm.busy)
                 }
             }
         }
@@ -107,7 +107,6 @@ fun HomeScreen(
                 Text("最近的日记", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
                 TextButton(onClick = { vm.diary() }) { Text("查看全部") }
             }
-            if (entries.take(3).any { it.sample }) Caption("含示例日记")
             if (entries.isEmpty()) {
                 Caption("第一篇日记会出现在这里。", Modifier.padding(vertical = 8.dp))
             } else {
@@ -156,11 +155,10 @@ fun EntryRow(entry: Entry, onClick: () -> Unit, modifier: Modifier = Modifier, t
         modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (thumbnail && (entry.images.isNotEmpty() || entry.sample)) {
+        if (thumbnail && entry.images.isNotEmpty()) {
             val shape = RoundedCornerShape(12.dp)
             val imageModifier = Modifier.padding(end = 10.dp).size(49.dp).clip(shape)
-            if (entry.images.isNotEmpty()) EntryImage(entry.images.first(), imageModifier)
-            else SampleLandscape(if (entry.id % 2L == 0L) 0 else 1, imageModifier)
+            EntryImage(entry.images.first(), imageModifier)
         } else {
             Text(entry.date.format(shortDate), Modifier.width(55.dp), color = Muted, fontSize = 12.sp, maxLines = 1)
         }

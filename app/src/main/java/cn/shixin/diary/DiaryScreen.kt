@@ -1,7 +1,9 @@
 package cn.shixin.diary
 
 import android.graphics.ImageDecoder
-import android.net.Uri
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,11 +26,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -98,7 +97,7 @@ fun DiaryScreen(vm: DiaryViewModel, entries: List<Entry>) {
             EmptyPaper("这天还没有日记", "选择其他日期，或写下一篇新日记。", "写日记") { vm.edit() }
         } else {
             DiaryDetailCard(feature, onEdit = { vm.edit(entry = feature) },
-                onDelete = { vm.repository.delete(feature.id) })
+                onDelete = { vm.deleteEntry(feature.id) })
         }
 
         val history = entries.filterNot { it.id == feature?.id }
@@ -137,15 +136,14 @@ fun DiaryDetailCard(entry: Entry, onEdit: () -> Unit, onDelete: () -> Unit) {
             Text(entry.displayTitle, style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(9.dp))
             Text(entry.body, style = MaterialTheme.typography.bodyLarge)
-            if (entry.images.isNotEmpty() || entry.sample) {
+            if (entry.images.isNotEmpty()) {
                 Spacer(Modifier.height(13.dp))
-                val tiles = entry.images.ifEmpty { listOf("", "") }
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    tiles.chunked(2).forEach { row ->
+                    entry.images.chunked(2).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            row.forEachIndexed { index, uri ->
+                            row.forEach { uri ->
                                 val tile = Modifier.weight(1f).height(83.dp).clip(RoundedCornerShape(12.dp))
-                                if (uri.isBlank()) SampleLandscape(index, tile) else EntryImage(uri, tile)
+                                EntryImage(uri, tile)
                             }
                             if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
@@ -156,16 +154,8 @@ fun DiaryDetailCard(entry: Entry, onEdit: () -> Unit, onDelete: () -> Unit) {
             Surface(color = Color(0xFFFFEFDF), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Text("今天的情绪", style = MaterialTheme.typography.titleMedium)
-                    if (entry.sample) {
-                        Caption("演示情绪")
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            MoodBadge(entry.mood ?: Mood.CALM)
-                            MoodBadge(Mood.CALM)
-                        }
-                    } else {
-                        entry.mood?.let { MoodBadge(it, Modifier.padding(top = 4.dp)) }
-                        Caption("未分析")
-                    }
+                    entry.mood?.let { MoodBadge(it, Modifier.padding(top = 4.dp)) }
+                    Caption("情感倾向未分析")
                 }
             }
             if (entry.tags.isNotEmpty()) {
@@ -199,14 +189,17 @@ fun DiaryDetailCard(entry: Entry, onEdit: () -> Unit, onDelete: () -> Unit) {
 }
 
 @Composable
-fun SearchScreen(vm: DiaryViewModel, entries: List<Entry>) {
+fun SearchScreen(vm: DiaryViewModel) {
     val query = vm.searchQuery
-    val results = entries.search(query)
+    val matches by remember(query) { vm.search(query) }.collectAsState(initial = null)
+    val results = matches.orEmpty()
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(query, { vm.searchQuery = it }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
             singleLine = true, label = { Text("标题或正文关键词") }, leadingIcon = { Icon(Icons.Default.Search, null) })
-        if (results.isEmpty()) {
+        if (matches == null) {
+            Caption("正在查找…")
+        } else if (results.isEmpty()) {
             EmptyPaper("没有匹配的日记", "试试其他关键词。")
         } else {
             Caption(if (query.isBlank()) "全部日记" else "${results.size} 篇匹配的日记")
@@ -222,11 +215,13 @@ fun SearchScreen(vm: DiaryViewModel, entries: List<Entry>) {
 
 @Composable
 fun EntryImage(uri: String, modifier: Modifier) {
-    val resolver = LocalContext.current.contentResolver
-    val bitmap by produceState<ImageBitmap?>(null, uri, resolver) {
+    val context = LocalContext.current
+    val bitmap by produceState<ImageBitmap?>(null, uri, context) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, Uri.parse(uri))) { decoder, info, _ ->
+                require(DiaryImages.storedImageName.matches(uri))
+                val file = java.io.File(java.io.File(context.filesDir, IMAGE_DIRECTORY), uri)
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
                     val longest = maxOf(info.size.width, info.size.height)
                     if (longest > 900) {
                         val ratio = 900f / longest
@@ -246,7 +241,7 @@ fun EntryImage(uri: String, modifier: Modifier) {
 }
 
 @Composable
-fun SampleLandscape(index: Int, modifier: Modifier) {
+internal fun ReviewLandscape(index: Int, modifier: Modifier) {
     Canvas(modifier) {
         val colors = if (index % 2 == 0) listOf(Color(0xFFE7CBA4), Color(0xFFF6DAB4), Color(0xFFAE865D))
             else listOf(Color(0xFFC9B4CC), Color(0xFFF2A993), Color(0xFFF9D397))

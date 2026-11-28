@@ -84,7 +84,7 @@ fun SettingsScreen(vm: DiaryViewModel) {
                 Switch(vm.simulateChatError, { vm.simulateChatError = it })
             }
         }
-        Caption("拾心 M0 · 日记和设置仅保留在本次运行中。")
+        Caption("拾心 M1-A · 日记和草稿保存在本机。")
     }
 }
 
@@ -93,7 +93,7 @@ fun ConsentScreen(vm: DiaryViewModel) {
     var confirming by remember { mutableStateOf<OnlineFeature?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Caption("以下开关用于演示授权流程，本原型不会上传日记或聊天文字。")
+        Caption("在线 AI 尚未接入。以下设置用于预览授权流程。")
         OnlineFeature.entries.forEach { feature ->
             PaperCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {

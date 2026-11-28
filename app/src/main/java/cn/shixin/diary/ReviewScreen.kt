@@ -70,15 +70,7 @@ fun ReviewScreen(vm: DiaryViewModel, entries: List<Entry>) {
     val moodSlices = moodColors.mapNotNull { (mood, color) ->
         moodCounts[mood]?.let { Slice(mood.title, it, color, mood) }
     } + listOfNotNull((records.size - moodCounts.values.sum()).takeIf { it > 0 }?.let { Slice("未标记", it, undecided) })
-    val analysisCounts = records.groupingBy {
-        if (!it.sample) "未分析" else when (it.mood) {
-            Mood.HAPPY, Mood.WARM -> "正向"
-            Mood.TIRED, Mood.SAD -> "负向"
-            else -> "中性"
-        }
-    }.eachCount()
-    val analyses = listOf("正向" to Peach, "中性" to Color(0xFFBDCD92), "负向" to Color(0xFF9FB9DA), "未分析" to undecided)
-        .map { (label, color) -> Slice(label, analysisCounts[label] ?: 0, color) }
+    val analyses = listOf(Slice("未分析", records.size, undecided))
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -121,7 +113,7 @@ fun ReviewScreen(vm: DiaryViewModel, entries: List<Entry>) {
                     Text(if (showAnalysis) "看手选心情" else "看情感倾向", fontSize = 12.sp)
                 }
             }
-            Caption(if (showAnalysis) "样例为模拟倾向，新日记显示未分析" else "按日记里手选的心情统计",
+            Caption(if (showAnalysis) "情感倾向尚未接入，日记计入「未分析」" else "按日记里手选的心情统计",
                 Modifier.padding(bottom = 11.dp))
             if (records.isEmpty()) {
                 Caption("这段时间还没有日记。", Modifier.padding(vertical = 9.dp))
@@ -320,7 +312,7 @@ private fun RecapTile(title: String, detail: String, image: Int, modifier: Modif
     Surface(modifier.clip(shape).then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier),
         color = Color(0xFFFFF5E9), shape = shape, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
         Row(Modifier.padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
-            SampleLandscape(image, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)))
+            ReviewLandscape(image, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)))
             Column(Modifier.weight(1f).padding(start = 7.dp)) {
                 Text(title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text(detail, color = Muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
