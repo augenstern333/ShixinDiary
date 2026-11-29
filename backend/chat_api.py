@@ -1,0 +1,258 @@
+"""Loopback-only Shixin chat API with an independent credential."""
+import argparse
+from collections import deque
+import hashlib
+import hmac
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import threading
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from uuid import UUID
+
+from emotion_api import ApiError, encode, session_digest
+
+CHAT_PATH = "/api/v1/agent/chat"
+MAX_REQUEST = 24 * 1024
+MAX_REPLY = 32 * 1024
+PERSONA_VERSION = "cat-v1"
+
+
+def canonical_uuid(value):
+    if not isinstance(value, str) or str(UUID(value)) != value:
+        raise ValueError
+    return value
+
+
+def chat_input(data, window, budget):
+    try:
+        request_id = canonical_uuid(data["request_id"])
+        session_id = canonical_uuid(data["session_id"])
+        message = data["message"]
+        recent = data.get("recent_messages", [])
+        if (data.get("persona_version", PERSONA_VERSION) != PERSONA_VERSION
+                or not isinstance(message, str) or not message.strip() or len(message) > 1600
+                or len(message.encode()) > budget or not isinstance(recent, list) or len(recent) > 10
+                or len(recent) % 2):
+            raise ValueError
+        for index, turn in enumerate(recent):
+            if (turn["role"] != ("assistant" if index % 2 else "user")
+                    or not isinstance(turn["content"], str) or not turn["content"].strip()
+                    or len(turn["content"].encode()) > MAX_REQUEST):
+                raise ValueError
+    except (KeyError, TypeError, AttributeError, ValueError):
+        raise ApiError(400, "VALIDATION_ERROR") from None
+
+    remaining = budget - len(message.encode())
+    context = []
+    for index in range(len(recent) - 2, max(-1, len(recent) - 2 * window - 1), -2):
+        user, assistant = recent[index:index + 2]
+        size = len(user["content"].encode()) + len(assistant["content"].encode())
+        if size > remaining:
+            break
+        remaining -= size
+        context[0:0] = [{"role": item["role"], "content": item["content"]} for item in (user, assistant)]
+    return request_id, session_id, message, context
+
+
+class ChatApi:
+    def __init__(self, token, provider, window=5, budget=8000, per_minute=12, ttl=43200):
+        try:
+            self.digest = session_digest(token)
+        except ValueError:
+            raise ValueError("Set a separate URL-safe SHIXIN_CHAT_SESSION_TOKEN of 24–128 characters") from None
+        self.expires = time.monotonic() + ttl
+        self.persona = Path(__file__).with_name("cat-v1.txt").read_text(encoding="utf-8").strip()
+        self.provider = provider
+        self.window = window
+        self.budget = budget
+        self.per_minute = per_minute
+        self.lock = threading.Lock()
+        self.cache = {}
+        self.inflight = set()
+        self.recent = deque()
+
+    def authenticate(self, header):
+        supplied = hashlib.sha256(header.encode()).digest()
+        if time.monotonic() >= self.expires or not hmac.compare_digest(supplied, self.digest):
+            raise ApiError(401, "UNAUTHORIZED")
+
+    def chat(self, data):
+        request_id, session_id, message, context = chat_input(data, self.window, self.budget)
+        key = (session_id, request_id)
+        fingerprint = hashlib.sha256(message.encode()).digest()
+        now = time.monotonic()
+        with self.lock:
+            self.cache = {k: v for k, v in self.cache.items() if v[0] > now}
+            if key in self.cache:
+                _, old_fingerprint, result = self.cache[key]
+                if old_fingerprint != fingerprint:
+                    raise ApiError(409, "REQUEST_ID_CONFLICT")
+                return result
+            while self.recent and now - self.recent[0] >= 60:
+                self.recent.popleft()
+            if len(self.recent) >= self.per_minute:
+                raise ApiError(429, "RATE_LIMITED", max(1, 60 - int(now - self.recent[0])))
+            if key in self.inflight or len(self.inflight) >= 2:
+                raise ApiError(503, "MODEL_UNAVAILABLE", 2)
+            self.inflight.add(key)
+            self.recent.append(now)
+        try:
+            messages = [{"role": "system", "content": self.persona}, *context,
+                        {"role": "user", "content": message}]
+            reply, model_id = self.provider(messages)
+            if (not isinstance(reply, str) or not reply.strip() or len(reply.encode()) > MAX_REPLY
+                    or not isinstance(model_id, str) or not model_id.strip() or len(model_id) > 120):
+                raise ApiError(502, "INVALID_RESPONSE")
+            result = dict(request_id=request_id, status="succeeded", reply=reply.strip(),
+                          model_id=model_id, persona_version=PERSONA_VERSION)
+            with self.lock:
+                if len(self.cache) >= 256:
+                    self.cache.pop(next(iter(self.cache)))
+                self.cache[key] = (time.monotonic() + 1800, fingerprint, result)
+            return result
+        finally:
+            with self.lock:
+                self.inflight.discard(key)
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, request, fp, code, msg, headers, newurl):
+        return None
+
+
+class DeepSeek:
+    def __init__(self, key, base_url, model_id, timeout, max_tokens):
+        base = urlsplit(base_url)
+        if (base.scheme != "https" or not base.hostname or base.username or base.password
+                or base.query or base.fragment or not model_id.strip()):
+            raise ValueError("Set an HTTPS DEEPSEEK_BASE_URL and a DEEPSEEK_MODEL_ID")
+        self.key = key
+        self.url = base_url.rstrip("/") + "/chat/completions"
+        self.model_id = model_id
+        self.timeout = timeout
+        self.max_tokens = max_tokens
+        self.opener = build_opener(ProxyHandler({}), NoRedirect())
+
+    def __call__(self, messages):
+        if not self.key:
+            raise ApiError(503, "MODEL_UNAVAILABLE")
+        body = dict(model=self.model_id, messages=messages, stream=False,
+                    max_tokens=self.max_tokens, thinking={"type": "disabled"})
+        req = Request(self.url, data=encode(body), headers={
+            "Content-Type": "application/json", "Authorization": "Bearer " + self.key,
+        })
+        try:
+            with self.opener.open(req, timeout=self.timeout) as response:
+                raw = response.read(128 * 1024 + 1)
+            if len(raw) > 128 * 1024:
+                raise ValueError
+            result = json.loads(raw)
+            choice = result["choices"][0]
+            if choice.get("finish_reason") == "content_filter":
+                raise ApiError(422, "CONTENT_FILTERED")
+            if choice.get("finish_reason") not in ("stop", "length"):
+                raise ApiError(502, "PROVIDER_ERROR")
+            return choice["message"]["content"], result["model"]
+        except HTTPError as error:
+            if error.code == 429:
+                delay = error.headers.get("Retry-After", "")
+                raise ApiError(429, "RATE_LIMITED", min(3600, max(1, int(delay))) if delay.isdecimal() and len(delay) <= 4 else 30) from None
+            if error.code in (401, 402, 403, 404, 503):
+                raise ApiError(503, "MODEL_UNAVAILABLE") from None
+            if error.code == 504:
+                raise ApiError(504, "TIMEOUT") from None
+            raise ApiError(502, "PROVIDER_ERROR") from None
+        except TimeoutError:
+            raise ApiError(504, "TIMEOUT") from None
+        except URLError as error:
+            if isinstance(error.reason, TimeoutError):
+                raise ApiError(504, "TIMEOUT") from None
+            raise ApiError(502, "PROVIDER_ERROR") from None
+        except (OSError, TypeError, AttributeError, KeyError, IndexError, ValueError):
+            raise ApiError(502, "INVALID_RESPONSE") from None
+
+
+def make_chat_server(port, api):
+    class Handler(BaseHTTPRequestHandler):
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(12)
+
+        def log_message(self, *args):
+            pass
+
+        def reply(self, code, data, retry_after=None):
+            data = encode(data)
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            if retry_after is not None:
+                self.send_header("Retry-After", str(retry_after))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if self.path == "/api/v1/agent/health":
+                self.reply(200, {"status": "ok", "persona_version": PERSONA_VERSION})
+            else:
+                self.reply(404, {"error_code": "NOT_FOUND"})
+
+        def do_POST(self):
+            request_id = None
+            try:
+                if self.path != CHAT_PATH:
+                    raise ApiError(404, "NOT_FOUND")
+                api.authenticate(self.headers.get("Authorization", ""))
+                if self.headers.get_content_type() != "application/json":
+                    raise ApiError(415, "VALIDATION_ERROR")
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if length > MAX_REQUEST:
+                        raise ApiError(413, "VALIDATION_ERROR")
+                    if length <= 0:
+                        raise ValueError
+                    data = json.loads(self.rfile.read(length).decode("utf-8"))
+                    request_id = canonical_uuid(data.get("request_id"))
+                except (ValueError, AttributeError):
+                    raise ApiError(400, "VALIDATION_ERROR") from None
+                result = api.chat(data)
+                self.reply(200, result)
+            except ApiError as error:
+                self.reply(error.status, {"request_id": request_id, "error_code": error.code}, error.retry_after)
+            except (TimeoutError, BrokenPipeError, ConnectionResetError):
+                pass
+
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8002)
+    parser.add_argument("--timeout", type=int, choices=range(1, 56), default=35, metavar="1–55")
+    parser.add_argument("--context-turns", type=int, choices=range(0, 6), default=5)
+    parser.add_argument("--input-bytes", type=int, choices=range(4800, 16001), default=8000, metavar="4800–16000")
+    parser.add_argument("--max-tokens", type=int, choices=range(64, 2049), default=512, metavar="64–2048")
+    parser.add_argument("--requests-per-minute", type=int, choices=range(1, 61), default=12, metavar="1–60")
+    parser.add_argument("--session-hours", type=int, choices=range(1, 25), default=12, metavar="1–24")
+    args = parser.parse_args()
+    try:
+        provider = DeepSeek(os.environ.get("DEEPSEEK_API_KEY", "").strip(),
+                            os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
+                            os.environ.get("DEEPSEEK_MODEL_ID", "deepseek-flash"), args.timeout, args.max_tokens)
+        api = ChatApi(os.environ.get("SHIXIN_CHAT_SESSION_TOKEN", ""), provider, args.context_turns,
+                      args.input_bytes, args.requests_per_minute, args.session_hours * 3600)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    with make_chat_server(args.port, api) as server:
+        print(f"Shixin chat API listening on 127.0.0.1:{server.server_port}", flush=True)
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

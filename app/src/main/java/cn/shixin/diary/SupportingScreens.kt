@@ -21,37 +21,61 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun ChatScreen(vm: DiaryViewModel) {
+    val chat by vm.chat.collectAsState()
     val chatState = rememberLazyListState()
-    LaunchedEffect(vm.chat.size) {
-        if (vm.chat.isNotEmpty()) chatState.animateScrollToItem(vm.chat.size)
+    var positioned by remember { mutableStateOf(false) }
+    LaunchedEffect(chat.size, chat.lastOrNull()?.state) {
+        if (chat.isEmpty()) return@LaunchedEffect
+        val lastVisible = chatState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+        if (!positioned || lastVisible >= chat.lastIndex) chatState.scrollToItem(chat.size)
+        positioned = true
     }
     Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             CatPortrait(Modifier.size(68.dp, 45.dp))
             Column(Modifier.padding(start = 10.dp)) {
                 Text("小猫伙伴", style = MaterialTheme.typography.headlineMedium)
-                Caption("模拟聊天")
+                Caption("伙伴聊天")
             }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = chatState,
             verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
             item { ChatBubble("你好呀。今天有什么想说的？", own = false) }
-            items(vm.chat, key = { it.id }) { turn ->
+            items(chat, key = { it.requestId }) { turn ->
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     ChatBubble(turn.message, own = true)
-                    if (turn.failed) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Caption("模拟发送失败")
-                            TextButton(onClick = { vm.retryChat(turn.id) }) { Text("重试") }
+                    when (turn.state) {
+                        "SENDING" -> Caption("小猫正在思考…")
+                        "FAILED" -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            Caption(chatErrorText(turn.error), Modifier.weight(1f))
+                            if (turn.error in setOf("UNAUTHORIZED", "LOCAL_NETWORK_PERMISSION")) {
+                                TextButton(onClick = { vm.open(Screen.CONSENT) }) { Text("连接设置") }
+                            }
+                            TextButton(enabled = !vm.chatSending, onClick = { vm.retryChat(turn.requestId) }) {
+                                Text("重试")
+                            }
                         }
-                    } else {
-                        turn.reply?.let { ChatBubble(it, own = false) }
+                        else -> turn.reply?.let { ChatBubble(it, own = false) }
                     }
                 }
             }
         }
         PartnerComposer(vm, Modifier.padding(vertical = 8.dp), onSend = vm::sendChat)
     }
+}
+
+private fun chatErrorText(code: String?) = when (code) {
+    "NETWORK_ERROR" -> "网络连接失败，消息已保留。"
+    "TIMEOUT" -> "等待回复超时，可以重试。"
+    "RATE_LIMITED" -> "发送过于频繁，请稍后再试。"
+    "MODEL_UNAVAILABLE" -> "伙伴服务暂不可用，消息已保留。"
+    "UNAUTHORIZED" -> "聊天凭据未通过验证，请检查连接设置。"
+    "LOCAL_NETWORK_PERMISSION" -> "先允许访问本机服务，再重试。"
+    "CONSENT_REQUIRED" -> "聊天授权已关闭，消息已保留。"
+    "CONTENT_FILTERED" -> "这条消息暂时无法获得回复。"
+    "VALIDATION_ERROR" -> "消息超出服务允许的长度。"
+    "INTERRUPTED" -> "上次发送已中断，可以重试。"
+    else -> "暂时没收到回复，可以重试。"
 }
 
 @Composable
@@ -77,15 +101,6 @@ fun SettingsScreen(vm: DiaryViewModel) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
             }
         }
-        PaperCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text("模拟聊天失败", style = MaterialTheme.typography.titleMedium)
-                    Caption("开启后可演示发送失败与重试。")
-                }
-                Switch(vm.simulateChatError, { vm.simulateChatError = it })
-            }
-        }
         Caption("拾心 · 日记和草稿保存在本机。")
     }
 }
@@ -99,21 +114,21 @@ fun ConsentScreen(vm: DiaryViewModel) {
     ) { granted -> localNetworkAllowed = granted }
     val permissions by vm.consentState.collectAsState()
     var confirming by remember { mutableStateOf<OnlineFeature?>(null) }
-    var editingSession by remember { mutableStateOf(false) }
+    var editingSession by remember { mutableStateOf<OnlineFeature?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Caption("两项授权相互独立。你可以随时关闭情绪分析。")
+        Caption("两项授权相互独立，你可以随时关闭。")
         OnlineFeature.entries.forEach { feature ->
             PaperCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(feature.title, style = MaterialTheme.typography.titleMedium)
-                        Caption(if (feature == OnlineFeature.CHAT) "伙伴聊天仍使用本地演示回复。" else feature.description)
+                        Caption(feature.description)
                         if (feature == OnlineFeature.EMOTION) Caption(vm.serviceLocation)
                     }
                     Switch(
                         checked = permissions.any { it.purpose == feature.purpose.key && it.granted },
-                        enabled = !vm.busy && feature == OnlineFeature.EMOTION,
+                        enabled = !vm.busy,
                         modifier = Modifier.semantics { contentDescription = feature.title },
                         onCheckedChange = { enabled -> if (enabled) confirming = feature else vm.toggle(feature, false) }
                     )
@@ -135,17 +150,40 @@ fun ConsentScreen(vm: DiaryViewModel) {
             }
             if (vm.serviceConfigured) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(enabled = !vm.busy, onClick = { editingSession = true }) { Text("填写连接凭据") }
+                    TextButton(enabled = !vm.busy, onClick = { editingSession = OnlineFeature.EMOTION }) { Text("填写连接凭据") }
                     if (vm.sessionConfigured) TextButton(enabled = !vm.busy, onClick = { vm.replaceEmotionSession("") }) { Text("移除凭据") }
                 }
             }
         }
+        PaperCard {
+            Text("伙伴聊天服务", style = MaterialTheme.typography.titleMedium)
+            Caption(when {
+                !vm.chatServiceConfigured -> "这个安装包尚未配置聊天服务。"
+                vm.chatSessionConfigured -> "已保存聊天连接凭据。"
+                else -> "请填写项目提供的聊天连接凭据。"
+            })
+            if (vm.chatServiceConfigured) {
+                if (!localNetworkAllowed && !vm.serviceConfigured) {
+                    TextButton(onClick = { localNetworkRequest.launch(LOCAL_EMOTION_PERMISSION) }) {
+                        Text("允许访问本机服务")
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(enabled = !vm.busy, onClick = { editingSession = OnlineFeature.CHAT }) {
+                        Text("填写聊天凭据")
+                    }
+                    if (vm.chatSessionConfigured) TextButton(enabled = !vm.busy, onClick = { vm.replaceChatSession("") }) {
+                        Text("移除聊天凭据")
+                    }
+                }
+            }
+        }
     }
-    if (editingSession) {
-        var token by remember { mutableStateOf("") }
+    editingSession?.let { feature ->
+        var token by remember(feature) { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { editingSession = false },
-            title = { Text("连接情绪分析服务") },
+            onDismissRequest = { editingSession = null },
+            title = { Text(if (feature == OnlineFeature.CHAT) "连接伙伴聊天服务" else "连接情绪分析服务") },
             text = {
                 OutlinedTextField(
                     token, { token = it }, singleLine = true, label = { Text("连接凭据") },
@@ -157,23 +195,28 @@ fun ConsentScreen(vm: DiaryViewModel) {
             },
             confirmButton = {
                 TextButton(enabled = EmotionSession.TOKEN.matches(token.trim()), onClick = {
-                    vm.replaceEmotionSession(token.trim())
-                    editingSession = false
+                    if (feature == OnlineFeature.CHAT) vm.replaceChatSession(token.trim())
+                    else vm.replaceEmotionSession(token.trim())
+                    editingSession = null
                 }) { Text("保存凭据") }
             },
-            dismissButton = { TextButton(onClick = { editingSession = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { editingSession = null }) { Text("取消") } }
         )
     }
     confirming?.let { feature ->
         AlertDialog(
             onDismissRequest = { confirming = null },
             title = { Text("启用${feature.title}？") },
-            text = { Text("${feature.description}\n处理位置为${vm.serviceLocation}。草稿、图片和标签留在本机。") },
+            text = {
+                Text(if (feature == OnlineFeature.CHAT) feature.description +
+                    "\n聊天历史保存在这台设备。开启后，只有你主动发送的消息及必要的近期聊天会发送。" else
+                    "${feature.description}\n处理位置为${vm.serviceLocation}。草稿、图片和标签留在本机。")
+            },
             confirmButton = {
                 TextButton(onClick = {
                     vm.toggle(feature, true)
                     confirming = null
-                    if (feature == OnlineFeature.EMOTION && !localNetworkAllowed) {
+                    if (!localNetworkAllowed) {
                         localNetworkRequest.launch(LOCAL_EMOTION_PERMISSION)
                     }
                 }) { Text("同意") }

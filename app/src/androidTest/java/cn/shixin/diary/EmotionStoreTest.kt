@@ -21,12 +21,21 @@ class EmotionStoreTest {
 
     @Test
     fun migrationKeepsV1DiaryDraftTagsAndMediaAndStartsUnasked() = runBlocking<Unit> {
+        verifyMigration(1)
+    }
+
+    @Test
+    fun migrationKeepsV2AnalysisAndIndependentConsent() = runBlocking<Unit> {
+        verifyMigration(2)
+    }
+
+    private suspend fun verifyMigration(version: Int) {
         val name = "migration-" + UUID.randomUUID()
         val context = instrumentation.targetContext
         val config = SupportSQLiteOpenHelper.Configuration.builder(context).name(name)
-            .callback(object : SupportSQLiteOpenHelper.Callback(1) {
+            .callback(object : SupportSQLiteOpenHelper.Callback(version) {
                 override fun onCreate(db: SupportSQLiteDatabase) {
-                    val json = instrumentation.context.assets.open("cn.shixin.diary.DiaryDatabase/1.json")
+                    val json = instrumentation.context.assets.open("cn.shixin.diary.DiaryDatabase/$version.json")
                         .bufferedReader().use { JSONObject(it.readText()).getJSONObject("database") }
                     val entities = json.getJSONArray("entities")
                     repeat(entities.length()) { i ->
@@ -49,18 +58,27 @@ class EmotionStoreTest {
             execSQL("INSERT INTO tags VALUES ('g','tag',NULL,1)")
             execSQL("INSERT INTO diary_tags VALUES ('d','g')")
             execSQL("INSERT INTO media_assets (id,diary_id,draft_id,local_path,mime_type,width,height,sort_order,created_at) VALUES ('m','d',NULL,'image','image/png',1,2,0,1)")
+            if (version == 2) {
+                execSQL("INSERT INTO online_consents VALUES ('allow_emotion_analysis',1,3)")
+                execSQL("INSERT INTO emotion_results VALUES ('result','d',4,'hash','predicted','joy',0.8,'emotion_diary_v1','emotion_model_v1','emotion_diary_v1',5)")
+            }
         }
         old.close()
-        val db = Room.databaseBuilder(context, DiaryDatabase::class.java, name).addMigrations(MIGRATION_1_2).build()
+        val db = Room.databaseBuilder(context, DiaryDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
         try {
             val diary = db.dao().diary("d")!!
-            assertEquals(2, db.openHelper.writableDatabase.version)
+            assertEquals(3, db.openHelper.writableDatabase.version)
             assertEquals(4L, diary.row.contentVersion)
             assertEquals("hash", diary.row.contentHash)
             assertEquals("tag", diary.tags.single().name)
             assertEquals("image", diary.images.single().localPath)
             assertEquals("draft", db.dao().draft("x")!!.row.body)
-            assertTrue(db.emotionDao().consents().first().isEmpty())
+            assertTrue(db.chatDao().history().first().isEmpty())
+            assertNull(db.emotionDao().consent(EmotionConsentKind.AGENT_CHAT.key))
+            if (version == 2) {
+                assertEquals("joy", db.emotionDao().history("d").first().single().primaryEmotion)
+                assertEquals(3L, db.emotionDao().consent(EmotionConsentKind.EMOTION.key)?.revision)
+            } else assertTrue(db.emotionDao().consents().first().isEmpty())
         } finally {
             db.close()
             context.deleteDatabase(name)

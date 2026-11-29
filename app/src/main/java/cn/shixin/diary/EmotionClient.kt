@@ -30,8 +30,10 @@ internal fun needsLocalEmotionPermission() = BuildConfig.DEBUG && Build.VERSION.
 internal fun canReachLocalEmotionService(context: Context): Boolean =
     !needsLocalEmotionPermission() || context.checkSelfPermission(LOCAL_EMOTION_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
-internal class EmotionSession(context: Context) {
-    private val prefs = context.getSharedPreferences("emotion_session", Context.MODE_PRIVATE)
+internal class EmotionSession(context: Context, purpose: EmotionConsentKind = EmotionConsentKind.EMOTION) {
+    private val name = if (purpose == EmotionConsentKind.AGENT_CHAT) "chat_session" else "emotion_session"
+    private val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+    private val alias = "shixin_$name"
     val configured: Boolean get() = prefs.contains("encrypted_token")
 
     suspend fun save(token: String) = withContext(Dispatchers.IO) {
@@ -64,8 +66,8 @@ internal class EmotionSession(context: Context) {
 
     private fun key(): SecretKey = synchronized(EmotionSession::class.java) {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(ALIAS, null) as? SecretKey) ?: KeyGenerator.getInstance("AES", "AndroidKeyStore").run {
-            init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        (store.getKey(alias, null) as? SecretKey) ?: KeyGenerator.getInstance("AES", "AndroidKeyStore").run {
+            init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
             generateKey()
@@ -73,7 +75,6 @@ internal class EmotionSession(context: Context) {
     }
 
     companion object {
-        private const val ALIAS = "shixin_emotion_session"
         val TOKEN = Regex("[A-Za-z0-9_-]{24,128}")
     }
 }

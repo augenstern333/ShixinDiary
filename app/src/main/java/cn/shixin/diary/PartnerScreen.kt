@@ -60,8 +60,9 @@ fun PartnerScreen(vm: DiaryViewModel) {
     var menu by remember { mutableStateOf(false) }
     var all by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<ConversationPreview?>(null) }
+    val chat by vm.chat.collectAsState()
     val today = LocalDate.now()
-    val conversations = if (vm.chat.isEmpty()) sampleConversations(today) else vm.chat.asReversed().map {
+    val conversations = if (chat.isEmpty()) sampleConversations(today) else chat.asReversed().map {
         ConversationPreview(it.message, it.reply ?: "消息待重试", it.createdOn, false)
     }
     val openConversation: (ConversationPreview) -> Unit = {
@@ -111,7 +112,7 @@ fun PartnerScreen(vm: DiaryViewModel) {
                     }
                     TextButton(onClick = { all = true }) { Text("查看全部", fontSize = 12.sp) }
                 }
-                if (vm.chat.isEmpty()) Caption("示例对话", Modifier.padding(start = 3.dp, bottom = 3.dp))
+                if (chat.isEmpty()) Caption("示例对话", Modifier.padding(start = 3.dp, bottom = 3.dp))
                 conversations.take(3).forEachIndexed { index, row ->
                     if (index > 0) HorizontalDivider(color = Line)
                     ConversationRow(row) { openConversation(row) }
@@ -120,15 +121,15 @@ fun PartnerScreen(vm: DiaryViewModel) {
 
         }
         PartnerComposer(vm, Modifier.padding(bottom = 9.dp), onSend = {
-            vm.sendChat()
             vm.openChat()
+            vm.sendChat()
         })
     }
 
     if (all) {
         AlertDialog(
             onDismissRequest = { all = false },
-            title = { Text(if (vm.chat.isEmpty()) "示例对话" else "对话记录") },
+            title = { Text(if (chat.isEmpty()) "示例对话" else "对话记录") },
             text = {
                 Column(Modifier.heightIn(max = 365.dp).verticalScroll(rememberScrollState())) {
                     conversations.forEach { record -> ConversationRow(record) { openConversation(record) } }
@@ -311,7 +312,7 @@ fun PartnerComposer(vm: DiaryViewModel, modifier: Modifier = Modifier, onSend: (
             )
             Spacer(Modifier.width(6.dp))
             FilledIconButton(
-                onClick = onSend, enabled = vm.chatText.isNotBlank(),
+                onClick = onSend, enabled = vm.chatText.isNotBlank() && !vm.chatSending,
                 modifier = Modifier.size(44.dp),
                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = Peach, contentColor = Ink,
                     disabledContainerColor = PeachSoft, disabledContentColor = Muted)

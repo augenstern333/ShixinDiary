@@ -6,13 +6,16 @@ plugins {
     id("com.google.devtools.ksp") version "2.3.4"
 }
 
-val releaseEmotionUrl = providers.gradleProperty("shixinEmotionApiUrl").orNull?.let { raw ->
+fun releaseServiceUrl(property: String) = providers.gradleProperty(property).orNull?.let { raw ->
     val uri = URI(raw)
     require(uri.scheme == "https" && uri.host != null && uri.userInfo == null && uri.query == null && uri.fragment == null) {
-        "shixinEmotionApiUrl must be an HTTPS base URL"
+        "$property must be an HTTPS base URL"
     }
     uri.toASCIIString().trimEnd('/')
 }.orEmpty()
+
+val releaseEmotionUrl = releaseServiceUrl("shixinEmotionApiUrl")
+val releaseChatUrl = releaseServiceUrl("shixinChatApiUrl")
 
 android {
     namespace = "cn.shixin.diary"
@@ -24,15 +27,17 @@ android {
         applicationId = "cn.shixin.diary"
         minSdk = 29
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.3.0-m1b"
+        versionCode = 4
+        versionName = "0.4.0-m2"
         buildConfigField("String", "EMOTION_API_URL", "\"" + releaseEmotionUrl + "\"")
+        buildConfigField("String", "CHAT_API_URL", "\"" + releaseChatUrl + "\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         debug {
             applicationIdSuffix = ".m1a"
+            buildConfigField("String", "CHAT_API_URL", "\"http://10.0.2.2:8002\"")
             buildConfigField("String", "EMOTION_API_URL", "\"http://10.0.2.2:8001\"")
         }
     }

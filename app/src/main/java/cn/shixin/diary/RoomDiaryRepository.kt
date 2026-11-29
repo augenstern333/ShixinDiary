@@ -20,6 +20,7 @@ internal class RoomDiaryRepository(
 ) {
     private val dao = database.dao()
     val emotions = EmotionStore(database)
+    val partnerChat = ChatStore(database)
     private val writes = Mutex()
     val entries = dao.diaries().map { rows -> rows.map(DiaryRecord::toEntry) }
     val drafts = dao.drafts().map { rows -> rows.map(DraftRecord::toDraft) }
@@ -158,7 +159,7 @@ internal class RoomDiaryRepository(
         @Synchronized fun get(context: Context): RoomDiaryRepository = instance ?: run {
             val app = context.applicationContext
             val db = Room.databaseBuilder(app, DiaryDatabase::class.java, "shixin-journal.db")
-                .addMigrations(MIGRATION_1_2).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
             RoomDiaryRepository(db, DiaryImages(app.contentResolver, File(app.filesDir, IMAGE_DIRECTORY)))
                 .also { instance = it }
         }

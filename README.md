@@ -14,7 +14,7 @@
 
 ## 当前进度
 
-M1-A 的日记、自动草稿、图片、标签和搜索继续使用 Room 本地数据。M1-B 使用 MacBERT 提供主要情绪分析，伙伴回复仍为本地演示。
+M1-A 的日记、自动草稿、图片、标签和搜索继续使用 Room 本地数据。M1-B 使用 MacBERT 提供主要情绪分析，M2 伙伴聊天可通过独立的 DeepSeek App 接口联调。
 
 ## M1-B 本机联调
 
@@ -41,3 +41,53 @@ M1-B 通过项目 App API 使用组员交付的 `emotion_diary_v1` MacBERT 模�
 两个 Python 服务只监听宿主机回环地址。发行版可通过 `-PshixinEmotionApiUrl=https://服务域名` 配置地址，默认在线模式不可用。公网部署需另行提供 HTTPS 和正式的会话签发。开发凭据请留在本机，不写入工程配置或 Git。
 
 本机接口测试可运行 `python -B -m unittest discover -s backend -v`。Android 迁移和回归测试可运行 `.\gradlew.bat :app:connectedDebugAndroidTest`。 真实联调用例 `LiveMacBertTest` 默认跳过，启动两项本机服务后，单独运行该用例并通过 instrumentation 参数 `loopbackSession` 提供临时凭据。Room v2 通过显式迁移保留 M1-A 数据，Debug 应用 ID 仍为 `cn.shixin.diary.m1a`，安装名称为「拾心 M1-B」。
+
+## M2 小猫伙伴本机联调
+
+伙伴聊天使用独立的 App 接口和聊天凭据。MacBERT 继续通过原有端口和凭据提供日记情绪分析。聊天历史存入同一个 Room 数据库的聊天表，首次升级从 v2 无损迁移到 v3。分析和聊天分别授权，示例对话不会写入聊天表。
+
+1. 从工程根目录在 PowerShell 7 窗口启动聊天服务。按提示在终端中隐藏输入 DeepSeek API Key，再把自动生成的聊天凭据留在剪贴板中。默认有效期 12 小时，联调接口只监听本机回环地址。
+
+   ```powershell
+   $env:DEEPSEEK_API_KEY = Read-Host '粘贴 DeepSeek API Key' -MaskInput
+   $env:DEEPSEEK_MODEL_ID = 'deepseek-flash'
+   $env:SHIXIN_CHAT_SESSION_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(30))"
+   Set-Clipboard -Value $env:SHIXIN_CHAT_SESSION_TOKEN
+   try {
+       python -B backend/chat_api.py --port 8002
+   } finally {
+       Remove-Item Env:DEEPSEEK_API_KEY, Env:SHIXIN_CHAT_SESSION_TOKEN -ErrorAction SilentlyContinue
+   }
+   ```
+
+2. 在 Debug 模拟器打开「设置 → AI 与隐私」，开启「伙伴聊天」，再点「填写聊天凭据」粘贴。首次访问本机服务时允许 Android 的本地网络权限。返回伙伴页，发送几条测试消息，再退出重开检查历史。发送失败后可以手动重试，原消息只保留一条。
+3. 按上面的命令重启会生成新聊天凭据，重启后在 App 更新一次。真机的 Release 构建通过 `-PshixinChatApiUrl=https://项目域名` 指定 HTTPS 接口。
+
+聊天契约为 `POST /api/v1/agent/chat`，包含请求 ID、会话 ID、当前消息、最多 5 轮成功的近期对话和受控的 `cat-v1` 人设。服务端在 [cat-v1](backend/cat-v1.txt) 管理人设，并限制请求频率、上下文长度和最大输出。模型 ID 和地址分别由 `DEEPSEEK_MODEL_ID` 和 `DEEPSEEK_BASE_URL` 配置。默认模型 ID 来源于 [DeepSeek 官方接口文档](https://api-docs.deepseek.com/api/create-chat-completion/)，实际权限需用团队账户确认。
+
+
+请求与成功响应示例（均为测试内容）。
+
+```json
+{
+  "request_id": "e248056b-1272-4760-8818-cafe78c017fa",
+  "session_id": "f1ee3cc4-8722-4c20-936f-9cccade0f929",
+  "message": "今天终于把作业写完啦",
+  "recent_messages": [],
+  "persona_version": "cat-v1"
+}
+```
+
+```json
+{
+  "request_id": "e248056b-1272-4760-8818-cafe78c017fa",
+  "status": "succeeded",
+  "reply": "合上电脑的那一刻，是不是特别痛快？喵！",
+  "model_id": "server-returned-model-id",
+  "persona_version": "cat-v1"
+}
+```
+
+错误响应包含 `error_code`，并在请求 ID 可读取时返回 `request_id`。App 凭据被拒绝时检查聊天设置，服务返回 429 时按 `Retry-After` 等待。用户点重试时沿用原请求 ID，服务端进程内缓存成功响应最多 30 分钟，Room 按同一条用户消息写入回复。
+
+后端合同测试运行 `python -B -m unittest discover -s backend -v`。Android 数据库迁移和聊天恢复测试通过 `:app:connectedDebugAndroidTest` 运行。可选的 `ChatHttpTest` 需要显式传入 `chatFixtureSession`，只用于标明的本机测试替身。真实 DeepSeek 测试请使用没有私人内容的测试消息。

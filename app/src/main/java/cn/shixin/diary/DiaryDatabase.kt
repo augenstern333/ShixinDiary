@@ -165,11 +165,12 @@ internal interface DiaryDao {
 
 @Database(
     entities = [DiaryRow::class, DraftRow::class, MediaRow::class, TagRow::class, DiaryTagRow::class,
-        OnlineConsent::class, EmotionTask::class, EmotionResult::class, EmotionCorrection::class],
-    version = 2,
+        OnlineConsent::class, EmotionTask::class, EmotionResult::class, EmotionCorrection::class, ChatTurn::class],
+    version = 3,
     exportSchema = true
 )
 internal abstract class DiaryDatabase : RoomDatabase() {
     abstract fun dao(): DiaryDao
     abstract fun emotionDao(): EmotionDao
+    abstract fun chatDao(): ChatDao
 }

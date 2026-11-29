@@ -27,20 +27,23 @@ enum class Screen(val title: String) {
 
 internal enum class OnlineFeature(val purpose: EmotionConsentKind, val title: String, val description: String) {
     EMOTION(EmotionConsentKind.EMOTION, "日记情绪分析", "将正式日记正文和分析所需的编号发送给项目的 MacBERT 服务。"),
-    CHAT(EmotionConsentKind.AGENT_CHAT, "伙伴聊天", "接入后，将聊天消息及必要的近期对话发送给在线语言模型。")
+    CHAT(EmotionConsentKind.AGENT_CHAT, "伙伴聊天", "将当前消息和必要的近期对话经项目后端发送给 DeepSeek 处理。")
 }
-
-data class ChatTurn(
-    val id: Long,
-    val message: String,
-    val reply: String? = null,
-    val failed: Boolean = false,
-    val createdOn: java.time.LocalDate = java.time.LocalDate.now()
-)
 
 class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = RoomDiaryRepository.get(application)
     private val session = EmotionSession(application)
+    private val chatSession = EmotionSession(application, EmotionConsentKind.AGENT_CHAT)
+    private val chatStore = repository.partnerChat
+    private val chatClient = ChatClient(BuildConfig.CHAT_API_URL)
+    private val chatRecovery = viewModelScope.launch { reportFailure { chatStore.recoverInterrupted() } }
+    internal val chatServiceConfigured = BuildConfig.CHAT_API_URL.isNotBlank()
+    internal var chatSessionConfigured by mutableStateOf(chatSession.configured)
+        private set
+    internal var chatSending by mutableStateOf(false)
+        private set
+    internal val chat = chatStore.history.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    private var chatJob: Job? = null
     internal val consentState = repository.emotions.consents.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     internal val emotionOverview = repository.emotions.overview().stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap()
@@ -80,12 +83,9 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     var selectedDiaryDay by mutableStateOf<java.time.LocalDate?>(null)
         private set
     var catGreeting by mutableStateOf(false)
-    var simulateChatError by mutableStateOf(false)
     var chatText by mutableStateOf("")
-    val chat = mutableStateListOf<ChatTurn>()
 
     private val saves = Mutex()
-    private var nextChatId = 1L
     private var quickWrite: Job? = null
     private var editorWrite: Job? = null
     private var writtenQuick = ""
@@ -321,6 +321,12 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     internal fun toggle(feature: OnlineFeature, allowed: Boolean) = write {
+        if (feature == OnlineFeature.CHAT) {
+            chatRecovery.join()
+            chatStore.setConsent(allowed)
+            if (!allowed) chatJob?.cancel()
+            return@write
+        }
         val canceled = repository.emotions.setConsent(feature.purpose, allowed)
         if (canceled.isNotEmpty()) EmotionScheduling.cancel(getApplication<Application>(), canceled)
         if (feature == OnlineFeature.EMOTION && allowed) scheduleEmotion()
@@ -335,6 +341,17 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
             storageError = "设备无法保存连接凭据，请重试。"
         } catch (_: IllegalStateException) {
             storageError = "设备无法保存连接凭据，请重试。"
+        }
+    }
+
+    internal fun replaceChatSession(token: String) = write {
+        try {
+            if (token.isBlank()) chatSession.clear() else chatSession.save(token.trim())
+            chatSessionConfigured = chatSession.configured
+        } catch (_: java.security.GeneralSecurityException) {
+            storageError = "无法保存聊天凭据。"
+        } catch (_: IllegalStateException) {
+            storageError = "无法保存聊天凭据。"
         }
     }
 
@@ -372,25 +389,55 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     fun sendChat() {
         val message = chatText.trim()
         if (message.isEmpty()) return
-        val id = nextChatId++
-        chat.add(answer(ChatTurn(id, message)))
-        chatText = ""
-    }
-
-    fun retryChat(id: Long) {
-        val index = chat.indexOfFirst { it.id == id && it.failed }
-        if (index >= 0) chat[index] = answer(chat[index])
-    }
-
-    private fun answer(turn: ChatTurn): ChatTurn {
-        if (simulateChatError) return turn.copy(failed = true)
-        val reply = if (turn.message.contains("累")) {
-            "听起来今天花了不少力气。想聊聊哪一件事最让你累吗？"
-        } else if (turn.message.contains("开心") || turn.message.contains("高兴")) {
-            "这件事值得记下来。你最想留住的是哪个瞬间？"
-        } else {
-            "我在听。如果愿意，你可以从今天印象最深的一件事说起。"
+        if (message.length > CHAT_MAX_INPUT) {
+            storageError = "一条消息最多可输入 1600 字符。"
+            return
         }
-        return turn.copy(reply = reply, failed = false)
+        submitChat {
+            chatStore.start(message)?.also {
+                if (chatText.trim() == message) chatText = ""
+            }
+        }
+    }
+
+    fun retryChat(id: String) = submitChat { chatStore.retry(id) }
+
+    private fun submitChat(prepare: suspend () -> ChatTurn?) {
+        if (chatSending || !ready) return
+        val granted = consentState.value.any { it.purpose == EmotionConsentKind.AGENT_CHAT.key && it.granted }
+        if (!granted) {
+            open(Screen.CONSENT)
+            return
+        }
+        chatSending = true
+        chatJob = viewModelScope.launch {
+            try {
+                chatRecovery.join()
+                val turn = prepare()
+                if (turn == null) {
+                    storageError = "这条消息目前无法发送，请稍后重试。"
+                    return@launch
+                }
+                try {
+                    if (!chatServiceConfigured) throw ChatFailure("MODEL_UNAVAILABLE")
+                    if (!canReachLocalEmotionService(getApplication<Application>())) {
+                        throw ChatFailure("LOCAL_NETWORK_PERMISSION")
+                    }
+                    val token = chatSession.token() ?: throw ChatFailure("UNAUTHORIZED")
+                    val reply = chatClient.send(turn, chatStore.recent(turn), token) { send ->
+                        chatStore.sendIfAllowed(turn, send)
+                    }
+                    if (reply != null) chatStore.complete(turn, reply)
+                } catch (error: ChatFailure) {
+                    chatStore.fail(turn, error.code, error.retryAfterMs)
+                } catch (_: IOException) {
+                    chatStore.fail(turn, "NETWORK_ERROR")
+                }
+            } catch (_: SQLException) {
+                storageError = "聊天记录保存失败，请重试。"
+            } finally {
+                chatSending = false
+            }
+        }
     }
 }
