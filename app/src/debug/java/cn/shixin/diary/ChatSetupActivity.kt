@@ -2,6 +2,7 @@ package cn.shixin.diary
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -44,7 +45,11 @@ class ChatSetupActivity : ComponentActivity() {
         val pin = intent.getStringExtra("setup_pin").orEmpty()
         intent.removeExtra("setup_secret")
         intent.removeExtra("setup_pin")
-        val available = EmotionSession.TOKEN.matches(secret) && pin.matches(Regex("[0-9a-f]{64}"))
+        if (EmotionSession.TOKEN.matches(secret) && pin.matches(Regex("[0-9a-f]{64}"))) {
+            pending = SetupBootstrap(secret, pin, SystemClock.elapsedRealtime() + 900_000)
+        }
+        val setup = pending?.takeIf { it.expiresAt > SystemClock.elapsedRealtime() }
+        pending = setup
         setContent {
             DiaryTheme {
                 var key by remember { mutableStateOf("") }
@@ -67,8 +72,13 @@ class ChatSetupActivity : ComponentActivity() {
                                 finish()
                             })
                         }
-                        !available -> {
-                            Text("本机配对还没有打开，请重新启动配对。")
+                        setup == null -> {
+                            if (EmotionSession(applicationContext, EmotionConsentKind.AGENT_CHAT).configured) {
+                                Text("聊天凭据已保存。")
+                                Caption("如果要更换 DeepSeek Key，请先在电脑开启本机配对。")
+                            } else {
+                                Text("请先在电脑上开启本机配对，再回到这里。")
+                            }
                             PrimaryButton("返回", { finish() })
                         }
                         else -> {
@@ -88,7 +98,8 @@ class ChatSetupActivity : ComponentActivity() {
                                 error = null
                                 scope.launch {
                                     try {
-                                        val token = receiveCredential(secret, pin, input)
+                                        val token = receiveCredential(setup.secret, setup.pin, input)
+                                        pending = null
                                         EmotionSession(applicationContext, EmotionConsentKind.AGENT_CHAT).save(token)
                                         complete = true
                                     } catch (failure: SetupFailure) {
@@ -118,6 +129,10 @@ class ChatSetupActivity : ComponentActivity() {
         }
     }
 }
+
+private data class SetupBootstrap(val secret: String, val pin: String, val expiresAt: Long)
+
+private var pending: SetupBootstrap? = null
 
 private class SetupFailure(val code: String) : IOException(code)
 

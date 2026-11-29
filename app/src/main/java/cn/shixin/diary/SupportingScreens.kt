@@ -160,9 +160,17 @@ fun ConsentScreen(vm: DiaryViewModel) {
             Caption(when {
                 !vm.chatServiceConfigured -> "这个安装包尚未配置聊天服务。"
                 vm.chatSessionConfigured -> "已保存聊天连接凭据。"
+                BuildConfig.DEBUG -> "点「连接 DeepSeek」填写 Key，聊天凭据会自动保存。"
                 else -> "请填写项目提供的聊天连接凭据。"
             })
             if (vm.chatServiceConfigured) {
+                if (BuildConfig.DEBUG) {
+                    TextButton(enabled = !vm.busy, onClick = {
+                        context.startActivity(android.content.Intent().setClassName(
+                            context.packageName, "cn.shixin.diary.ChatSetupActivity"
+                        ))
+                    }) { Text("连接 DeepSeek") }
+                }
                 if (!localNetworkAllowed && !vm.serviceConfigured) {
                     TextButton(onClick = { localNetworkRequest.launch(LOCAL_EMOTION_PERMISSION) }) {
                         Text("允许访问本机服务")

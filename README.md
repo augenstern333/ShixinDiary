@@ -58,7 +58,7 @@ M1-B 通过项目 App API 使用组员交付的 `emotion_diary_v1` MacBERT 模�
 
 ### 模拟器里直接填写 DeepSeek Key
 
-安装 Debug 版后，可以用 `backend/pair_chat.ps1` 打开拾心的「连接 DeepSeek」页面。该脚本需要本机的 ADB、Python 和 OpenSSL，可分别通过 `-AdbPath`、`-PythonPath`、`-OpenSslPath` 指定路径。启动前请关闭旧的聊天服务。MacBERT 使用独立端口与凭据。
+安装 Debug 版后，可以用 `backend/pair_chat.ps1` 开启本机配对。脚本会直接打开拾心的「连接 DeepSeek」页面，在配对有效期内也可以从「设置 → AI 与隐私 → 伙伴聊天服务 → 连接 DeepSeek」重新打开。该脚本需要本机的 ADB、Python 和 OpenSSL，可分别通过 `-AdbPath`、`-PythonPath`、`-OpenSslPath` 指定路径。启动前请关闭旧的聊天服务。MacBERT 使用独立端口与凭据。
 
 这条开通路径只用于连接到开发电脑的 Android 模拟器。一次性配对默认 15 分钟有效，Key 经 ADB 本机通道上的独立 TLS 连接提交给后端。后端用 DeepSeek 的模型列表接口验证后，把 30 天聊天凭据自动保存到 App 的安全存储。DeepSeek Key 由当前后端进程持有，重启后端时需要重新填写。配对结束后，可以在拾心「AI 与隐私」开启伙伴聊天。正式 APK 不包含该开通页面。[DeepSeek 模型列表接口](https://api-docs.deepseek.com/api/list-models/)
 
