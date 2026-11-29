@@ -55,6 +55,13 @@ M1-B 通过项目 App API 使用组员交付的 `emotion_diary_v1` MacBERT 模�
 2. 在 Debug 模拟器打开「设置 → AI 与隐私」，开启「伙伴聊天」，再点「填写聊天凭据」粘贴。首次访问本机服务时允许 Android 的本地网络权限。返回伙伴页，发送几条测试消息，再退出重开检查历史。发送失败后可以手动重试，原消息只保留一条。
 3. 重启时再次运行启动脚本并输入 DeepSeek API Key。App 中的聊天凭据到期前可以一直沿用。需要提前换发时，停止服务后用 `.\backend\start_chat.ps1 -Rotate` 启动。Windows 上只保存聊天凭据的摘要和到期时间，文件在 `%LOCALAPPDATA%\ShixinDiary\chat-local-session.json`。真机的 Release 构建通过 `-PshixinChatApiUrl=https://项目域名` 指定 HTTPS 接口。
 
+
+### 模拟器里直接填写 DeepSeek Key
+
+安装 Debug 版后，可以用 `backend/pair_chat.ps1` 打开拾心的「连接 DeepSeek」页面。该脚本需要本机的 ADB、Python 和 OpenSSL，可分别通过 `-AdbPath`、`-PythonPath`、`-OpenSslPath` 指定路径。启动前请关闭旧的聊天服务。MacBERT 使用独立端口与凭据。
+
+这条开通路径只用于连接到开发电脑的 Android 模拟器。一次性配对默认 15 分钟有效，Key 经 ADB 本机通道上的独立 TLS 连接提交给后端。后端用 DeepSeek 的模型列表接口验证后，把 30 天聊天凭据自动保存到 App 的安全存储。DeepSeek Key 由当前后端进程持有，重启后端时需要重新填写。配对结束后，可以在拾心「AI 与隐私」开启伙伴聊天。正式 APK 不包含该开通页面。[DeepSeek 模型列表接口](https://api-docs.deepseek.com/api/list-models/)
+
 聊天契约为 `POST /api/v1/agent/chat`，包含请求 ID、会话 ID、当前消息、最多 5 轮成功的近期对话和受控的 `cat-v1` 人设。服务端在 [cat-v1](backend/cat-v1.txt) 管理人设，并限制请求频率、上下文长度和最大输出。模型 ID 和地址分别由 `DEEPSEEK_MODEL_ID` 和 `DEEPSEEK_BASE_URL` 配置。默认模型 ID 来源于 [DeepSeek 官方接口文档](https://api-docs.deepseek.com/api/create-chat-completion/)，实际权限需用团队账户确认。
 
 
