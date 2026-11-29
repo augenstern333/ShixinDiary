@@ -14,12 +14,17 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 from uuid import UUID
 
-from emotion_api import ApiError, encode, session_digest
+from emotion_api import (ApiError, LOCAL_SESSION_TTL_SECONDS, LocalSession, encode,
+                         issue_local_session, load_local_session, local_session_path, session_digest)
 
 CHAT_PATH = "/api/v1/agent/chat"
 MAX_REQUEST = 24 * 1024
 MAX_REPLY = 32 * 1024
 PERSONA_VERSION = "cat-v1"
+
+
+def chat_session_path():
+    return local_session_path().with_name("chat-local-session.json")
 
 
 def canonical_uuid(value):
@@ -60,12 +65,18 @@ def chat_input(data, window, budget):
 
 
 class ChatApi:
-    def __init__(self, token, provider, window=5, budget=8000, per_minute=12, ttl=43200):
-        try:
-            self.digest = session_digest(token)
-        except ValueError:
-            raise ValueError("Set a separate URL-safe SHIXIN_CHAT_SESSION_TOKEN of 24–128 characters") from None
-        self.expires = time.monotonic() + ttl
+    def __init__(self, token, provider, window=5, budget=8000, per_minute=12, ttl=LOCAL_SESSION_TTL_SECONDS):
+        if isinstance(token, LocalSession):
+            self.digest = token.digest
+            self.expires = token.expires_at
+            self.clock = time.time
+        else:
+            try:
+                self.digest = session_digest(token)
+            except ValueError:
+                raise ValueError("Set a separate URL-safe SHIXIN_CHAT_SESSION_TOKEN of 24–128 characters") from None
+            self.expires = time.monotonic() + ttl
+            self.clock = time.monotonic
         self.persona = Path(__file__).with_name("cat-v1.txt").read_text(encoding="utf-8").strip()
         self.provider = provider
         self.window = window
@@ -78,7 +89,7 @@ class ChatApi:
 
     def authenticate(self, header):
         supplied = hashlib.sha256(header.encode()).digest()
-        if time.monotonic() >= self.expires or not hmac.compare_digest(supplied, self.digest):
+        if self.clock() >= self.expires or not hmac.compare_digest(supplied, self.digest):
             raise ApiError(401, "UNAUTHORIZED")
 
     def chat(self, data):
@@ -239,14 +250,32 @@ def main():
     parser.add_argument("--input-bytes", type=int, choices=range(4800, 16001), default=8000, metavar="4800–16000")
     parser.add_argument("--max-tokens", type=int, choices=range(64, 2049), default=512, metavar="64–2048")
     parser.add_argument("--requests-per-minute", type=int, choices=range(1, 61), default=12, metavar="1–60")
-    parser.add_argument("--session-hours", type=int, choices=range(1, 25), default=12, metavar="1–24")
+    session = parser.add_mutually_exclusive_group()
+    session.add_argument("--issue-local-session", action="store_true", help="Save or rotate the 30-day chat credential, then exit")
+    session.add_argument("--session-hours", type=int, choices=range(1, 25), metavar="1–24",
+                         help="Use a temporary in-memory credential instead of the saved 30-day credential")
     args = parser.parse_args()
     try:
+        token = os.environ.get("SHIXIN_CHAT_SESSION_TOKEN", "")
+        if args.issue_local_session:
+            try:
+                issue_local_session(chat_session_path(), token)
+            except ValueError:
+                parser.error("Set SHIXIN_CHAT_SESSION_TOKEN before issuing a chat credential")
+            print("Saved the 30-day local chat credential.")
+            return
+        if args.session_hours is None:
+            try:
+                token = load_local_session(chat_session_path())
+            except FileNotFoundError:
+                parser.error("No local chat credential is saved. Run --issue-local-session first.")
+            if token.expires_at <= time.time():
+                parser.error("The local chat credential expired. Run --issue-local-session again.")
         provider = DeepSeek(os.environ.get("DEEPSEEK_API_KEY", "").strip(),
                             os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
                             os.environ.get("DEEPSEEK_MODEL_ID", "deepseek-flash"), args.timeout, args.max_tokens)
-        api = ChatApi(os.environ.get("SHIXIN_CHAT_SESSION_TOKEN", ""), provider, args.context_turns,
-                      args.input_bytes, args.requests_per_minute, args.session_hours * 3600)
+        ttl = LOCAL_SESSION_TTL_SECONDS if args.session_hours is None else args.session_hours * 3600
+        api = ChatApi(token, provider, args.context_turns, args.input_bytes, args.requests_per_minute, ttl)
     except (OSError, ValueError) as error:
         parser.error(str(error))
     with make_chat_server(args.port, api) as server:

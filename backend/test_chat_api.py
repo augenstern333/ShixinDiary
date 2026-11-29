@@ -1,14 +1,17 @@
 from io import BytesIO
 import json
+import os
 import secrets
+from tempfile import TemporaryDirectory
 import threading
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
-from chat_api import ApiError, ChatApi, DeepSeek, make_chat_server
+from chat_api import ApiError, ChatApi, DeepSeek, chat_session_path, make_chat_server
+from emotion_api import LOCAL_SESSION_TTL_SECONDS, issue_local_session, load_local_session, local_session_path, session_digest
 
 
 class ChatApiTest(unittest.TestCase):
@@ -100,3 +103,34 @@ class DeepSeekTransportTest(unittest.TestCase):
             self.assertEqual(expected, rejected.exception.code)
             if status == 429:
                 self.assertEqual(31, rejected.exception.retry_after)
+
+
+class ChatLocalSessionTest(unittest.TestCase):
+    def test_chat_credential_lasts_thirty_days_and_survives_restart(self):
+        token = secrets.token_urlsafe(30)
+        with TemporaryDirectory() as root:
+            with patch.dict(os.environ, {"LOCALAPPDATA": root}):
+                path = chat_session_path()
+                self.assertNotEqual(path, local_session_path())
+                with patch("chat_api.time.time", return_value=100):
+                    issue_local_session(path, token)
+                self.assertNotIn(token, path.read_text(encoding="utf-8"))
+                with patch("chat_api.time.time", return_value=100 + LOCAL_SESSION_TTL_SECONDS - 1):
+                    ChatApi(load_local_session(path), None).authenticate("Bearer " + token)
+                with patch("chat_api.time.time", return_value=100 + LOCAL_SESSION_TTL_SECONDS):
+                    with self.assertRaises(ApiError):
+                        ChatApi(load_local_session(path), None).authenticate("Bearer " + token)
+
+    def test_chat_rotation_does_not_replace_emotion_session(self):
+        with TemporaryDirectory() as root:
+            with patch.dict(os.environ, {"LOCALAPPDATA": root}):
+                old, new, emotion = (secrets.token_urlsafe(30) for _ in range(3))
+                issue_local_session(local_session_path(), emotion)
+                issue_local_session(chat_session_path(), old)
+                issue_local_session(chat_session_path(), new)
+                api = ChatApi(load_local_session(chat_session_path()), None)
+                api.authenticate("Bearer " + new)
+                for token in (old, emotion):
+                    with self.assertRaises(ApiError):
+                        api.authenticate("Bearer " + token)
+                self.assertEqual(session_digest(emotion), load_local_session(local_session_path()).digest)
