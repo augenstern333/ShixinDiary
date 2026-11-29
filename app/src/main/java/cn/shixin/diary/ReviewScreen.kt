@@ -52,30 +52,35 @@ private val trendValues = mapOf(
 )
 private val peachLine = Color(0xFFD67554)
 private val undecided = Color(0xFFD9C6B9)
-private data class Slice(val title: String, val count: Int, val color: Color, val mood: Mood? = null)
+private data class Slice(
+    val title: String, val count: Int, val color: Color,
+    val mood: Mood? = null, val symbol: String? = null
+)
 
 @Composable
 fun ReviewScreen(vm: DiaryViewModel, entries: List<Entry>) {
     var month by rememberSaveable { mutableStateOf(false) }
     var showAnalysis by rememberSaveable { mutableStateOf(false) }
+    var onlyPersonal by rememberSaveable { mutableStateOf(false) }
     var showMoods by remember { mutableStateOf(false) }
     val today = LocalDate.now()
     val from = if (month) today.withDayOfMonth(1) else today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val days = if (month) today.lengthOfMonth() else 7
     val to = from.plusDays(days.toLong())
     val period = if (month) "本月" else "本周"
-    val records = entries.filter { !it.date.isBefore(from) && it.date.isBefore(to) }
+    val review = selectReviewRecords(entries, vm.demoEntries, from, to, onlyPersonal)
+    val records = review.entries
+    val sampleCount = review.sampleCount
 
     val moodCounts = records.mapNotNull { it.mood }.groupingBy { it }.eachCount()
     val moodSlices = moodColors.mapNotNull { (mood, color) ->
         moodCounts[mood]?.let { Slice(mood.title, it, color, mood) }
     } + listOfNotNull((records.size - moodCounts.values.sum()).takeIf { it > 0 }?.let { Slice("未标记", it, undecided) })
     val outcomes by vm.emotionOverview.collectAsState()
-    val emotionCounts = records.emotionBuckets(outcomes)
-    val emotionColors = moodColors.values.toList()
+    val emotionCounts = review.emotionBuckets(outcomes)
     val analyses = (EmotionLabel.entries.map { it.title } + listOf("无明显情绪", "无法判断", "未分析"))
-        .mapIndexedNotNull { index, title ->
-            emotionCounts[title]?.let { Slice(title, it, if (index < EmotionLabel.entries.size) emotionColors[index % emotionColors.size] else undecided) }
+        .mapNotNull { title ->
+            emotionCounts[title]?.let { Slice(title, it, analysisColor(title), symbol = analysisSymbol(title)) }
         }
 
     Column(
@@ -102,10 +107,18 @@ fun ReviewScreen(vm: DiaryViewModel, entries: List<Entry>) {
                             },
                             style = MaterialTheme.typography.titleMedium
                         )
+                        if (sampleCount > 0) {
+                            Caption("含 $sampleCount 篇示例日记", Modifier.padding(bottom = 3.dp))
+                        }
                         Text("${from.format(shortDate)} – ${to.minusDays(1).format(shortDate)}",
                             color = Muted, style = MaterialTheme.typography.labelSmall)
                     }
                     CatPortrait(Modifier.size(76.dp, 48.dp))
+                }
+                if (review.samplesAvailable) {
+                    TextButton(onClick = { onlyPersonal = !onlyPersonal }) {
+                        Text(if (onlyPersonal) "包含示例" else "只看我的")
+                    }
                 }
             }
         }
@@ -119,8 +132,13 @@ fun ReviewScreen(vm: DiaryViewModel, entries: List<Entry>) {
                     Text(if (showAnalysis) "看手选心情" else "看主要情绪", fontSize = 12.sp)
                 }
             }
-            Caption(if (showAnalysis) "按整篇主要情绪统计，每篇日记计一次" else "按日记里手选的心情统计",
-                Modifier.padding(bottom = 11.dp))
+            val distributionNote = when {
+                sampleCount > 0 && showAnalysis -> "含示例模拟情绪，每篇日记计一次"
+                sampleCount > 0 -> "按手选和示例标注的心情统计"
+                showAnalysis -> "按整篇主要情绪统计，每篇日记计一次"
+                else -> "按日记里手选的心情统计"
+            }
+            Caption(distributionNote, Modifier.padding(bottom = 11.dp))
             if (records.isEmpty()) {
                 Caption("这段时间还没有日记。", Modifier.padding(vertical = 9.dp))
             } else {
@@ -142,7 +160,8 @@ fun ReviewScreen(vm: DiaryViewModel, entries: List<Entry>) {
                 val groups = spans.mapNotNull { span ->
                     val start = from.plusDays(span.first().toLong())
                     val end = from.plusDays(span.last().toLong())
-                    val counts = records.filter { !it.date.isBefore(start) && !it.date.isAfter(end) }.emotionBuckets(outcomes)
+                    val bucketRecords = records.filter { it.date >= start && it.date <= end }
+                    val counts = review.emotionBuckets(outcomes, bucketRecords)
                     if (counts.isEmpty()) null else start to counts
                 }
                 if (groups.isEmpty()) Caption("这段时间还没有日记。", Modifier.padding(top = 10.dp))
@@ -238,8 +257,10 @@ private fun Distribution(slices: List<Slice>, total: Int) {
                 val portion = item.count.toFloat() / total
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(color = item.color.copy(alpha = .27f), shape = CircleShape) {
-                        Text(item.title, Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                    val legendColor = if (item.symbol == null) item.color.copy(alpha = .27f) else item.color
+                    val legendTitle = item.symbol?.let { "$it ${item.title}" } ?: item.title
+                    Surface(color = legendColor, shape = CircleShape) {
+                        Text(legendTitle, Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             color = Ink, fontSize = 11.sp, maxLines = 1)
                     }
                     Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(Color(0xFFF5E5D8))) {

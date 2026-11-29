@@ -16,32 +16,48 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
+private fun Entry.currentEmotion(outcomes: Map<String, EmotionOverview>) =
+    outcomes[id]?.takeIf { it.contentVersion == contentVersion && it.contentHash == contentHash }
+
 internal fun List<Entry>.emotionBuckets(outcomes: Map<String, EmotionOverview>): Map<String, Int> =
-    groupingBy { entry ->
-        outcomes[entry.id]?.takeIf { it.contentVersion == entry.contentVersion && it.contentHash == entry.contentHash }
-            ?.effectiveTitle ?: "未分析"
-    }.eachCount()
+    groupingBy { it.currentEmotion(outcomes)?.effectiveTitle ?: "未分析" }.eachCount()
+
+internal fun Entry.analysisBadge(outcomes: Map<String, EmotionOverview>): String? {
+    if (isSample) return demoAnalysisTitle()
+    val current = currentEmotion(outcomes) ?: return null
+    return current.effectiveTitle.takeUnless { it == "未分析" } ?: when (current.taskState) {
+        "PENDING" -> "待分析"
+        "RUNNING" -> "分析中"
+        "FAILED" -> "待重试"
+        else -> null
+    }
+}
 
 @Composable
 internal fun EmotionDetail(vm: DiaryViewModel, entry: Entry) {
     val overview by vm.emotionOverview.collectAsState()
     val consent by vm.consentState.collectAsState()
     val granted = consent.any { it.purpose == EmotionConsentKind.EMOTION.key && it.granted }
-    val current = overview[entry.id]?.takeIf { it.contentVersion == entry.contentVersion && it.contentHash == entry.contentHash }
+    val current = entry.currentEmotion(overview)
     var choosing by remember(entry.id) { mutableStateOf(false) }
     var showHistory by remember(entry.id) { mutableStateOf(false) }
     val isActive = current?.taskState in listOf("PENDING", "RUNNING")
     val corrected = current?.correction in listOf("SET_EMOTION", "MARK_NO_CLEAR")
     val outcome = current?.effectiveTitle ?: "未分析"
-    Text("主要情绪 · $outcome", style = MaterialTheme.typography.titleMedium)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text("主要情绪", style = MaterialTheme.typography.titleMedium)
+        AnalysisBadge(outcome)
+    }
     val status = when {
         current?.taskState == "RUNNING" -> "正在分析"
         current?.taskState == "PENDING" -> if (current.error == null) "等待网络或分析服务" else "等待重试"
         current?.taskState == "FAILED" -> when (current.error) {
-            "AUTH_REQUIRED" -> "连接凭据缺失或已过期"
+            "AUTH_REQUIRED" -> "上次鉴权失败，可重试或在设置更新凭据"
             "LOCAL_NETWORK_PERMISSION" -> "需要允许应用访问本机服务"
             "BODY_TOO_LARGE" -> "正文超过服务接受的大小"
             "INVALID_RESPONSE" -> "服务返回了无法识别的结果"
@@ -54,13 +70,13 @@ internal fun EmotionDetail(vm: DiaryViewModel, entry: Entry) {
     }
     Caption(status)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        val needsSession = !vm.sessionConfigured || current?.error in setOf("AUTH_REQUIRED", "LOCAL_NETWORK_PERMISSION")
+        val needsConnection = !vm.serviceConfigured || !vm.sessionConfigured || !canReachLocalEmotionService(LocalContext.current)
         TextButton(enabled = !vm.busy && !isActive, onClick = {
-            if (!granted || needsSession || !vm.serviceConfigured) vm.open(Screen.CONSENT) else vm.analyze(entry)
+            if (!granted || needsConnection) vm.open(Screen.CONSENT) else vm.analyze(entry)
         }) {
             Text(when {
                 !granted -> "去授权"
-                needsSession -> "连接服务"
+                needsConnection -> "连接服务"
                 current?.taskState == "FAILED" -> "重试"
                 current?.inferenceStatus != null -> "重新分析"
                 else -> "分析情绪"

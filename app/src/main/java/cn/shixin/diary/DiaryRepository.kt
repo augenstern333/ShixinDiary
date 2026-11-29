@@ -18,7 +18,9 @@ data class Entry(
     val tags: List<String>,
     val images: List<String>,
     val contentVersion: Long,
-    val contentHash: String
+    val contentHash: String,
+    val isSample: Boolean = false,
+    val demoEmotionCode: String? = null
 ) {
     val displayTitle: String
         get() = title.ifBlank { body.lineSequence().firstOrNull().orEmpty().take(20).ifBlank { "未命名日记" } }

@@ -15,6 +15,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +46,7 @@ fun HomeScreen(
     drafts: List<Draft>,
     onSaved: () -> Unit
 ) {
+    val outcomes by vm.emotionOverview.collectAsState()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -112,7 +115,7 @@ fun HomeScreen(
             } else {
                 entries.take(3).forEachIndexed { index, entry ->
                     if (index > 0) HorizontalDivider(color = Line)
-                    EntryRow(entry, onClick = { vm.diary(entry) })
+                    EntryRow(entry, onClick = { vm.diary(entry) }, analysisLabel = entry.analysisBadge(outcomes))
                 }
             }
         }
@@ -150,23 +153,35 @@ fun HomeActions(vm: DiaryViewModel) {
 }
 
 @Composable
-fun EntryRow(entry: Entry, onClick: () -> Unit, modifier: Modifier = Modifier, thumbnail: Boolean = false) {
+fun EntryRow(
+    entry: Entry,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    thumbnail: Boolean = false,
+    analysisLabel: String? = null
+) {
     Row(
         modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (thumbnail && entry.images.isNotEmpty()) {
+        if (thumbnail && (entry.images.isNotEmpty() || entry.isSample)) {
             val shape = RoundedCornerShape(12.dp)
             val imageModifier = Modifier.padding(end = 10.dp).size(49.dp).clip(shape)
-            EntryImage(entry.images.first(), imageModifier)
+            if (entry.isSample) SampleLandscape(if (entry.mood == Mood.HAPPY || entry.mood == Mood.TIRED) 1 else 0, imageModifier)
+            else EntryImage(entry.images.first(), imageModifier)
         } else {
             Text(entry.date.format(shortDate), Modifier.width(55.dp), color = Muted, fontSize = 12.sp, maxLines = 1)
         }
         Column(Modifier.weight(1f).padding(end = 5.dp)) {
             Text(entry.displayTitle, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(entry.body, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val preview = if (entry.isSample) "示例日记 · ${entry.body}" else entry.body
+            Text(preview, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        entry.mood?.let { MoodBadge(it) }
+        if (analysisLabel != null) {
+            AnalysisBadge(analysisLabel)
+        } else {
+            entry.mood?.let { MoodBadge(it) }
+        }
         Spacer(Modifier.width(2.dp))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Muted, modifier = Modifier.size(18.dp))
     }

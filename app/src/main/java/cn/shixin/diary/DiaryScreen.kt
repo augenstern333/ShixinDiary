@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +51,7 @@ private val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
 
 @Composable
 fun DiaryScreen(vm: DiaryViewModel, entries: List<Entry>) {
+    val outcomes by vm.emotionOverview.collectAsState()
     val first = entries.firstOrNull()
     val day = vm.selectedDiaryDay ?: first?.date ?: LocalDate.now()
     val feature = entries.firstOrNull { it.id == vm.selectedDiaryId && it.date == day }
@@ -106,7 +109,7 @@ fun DiaryScreen(vm: DiaryViewModel, entries: List<Entry>) {
             PaperCard(innerPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
                 history.forEachIndexed { index, entry ->
                     if (index > 0) HorizontalDivider(color = Line)
-                    EntryRow(entry, { vm.detail(entry) }, thumbnail = true)
+                    EntryRow(entry, { vm.detail(entry) }, thumbnail = true, analysisLabel = entry.analysisBadge(outcomes))
                 }
             }
         }
@@ -130,13 +133,21 @@ fun DiaryDetailCard(vm: DiaryViewModel, entry: Entry, onEdit: () -> Unit, onDele
             shape = PaperShape, color = Apricot) {}
         PaperCard(innerPadding = PaddingValues(17.dp)) {
             Box(Modifier.fillMaxWidth()) {
-                Caption(entry.date.format(longDate), Modifier.padding(top = 5.dp, end = 64.dp))
+                val date = entry.date.format(longDate)
+                Caption(if (entry.isSample) "$date · 示例日记" else date, Modifier.padding(top = 5.dp, end = 64.dp))
                 CatPortrait(Modifier.align(Alignment.TopEnd).size(57.dp, 36.dp))
             }
             Text(entry.displayTitle, style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(9.dp))
             Text(entry.body, style = MaterialTheme.typography.bodyLarge)
-            if (entry.images.isNotEmpty()) {
+            if (entry.isSample) {
+                Spacer(Modifier.height(13.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    val tile = Modifier.weight(1f).height(83.dp).clip(RoundedCornerShape(12.dp))
+                    SampleLandscape(0, tile)
+                    SampleLandscape(1, tile)
+                }
+            } else if (entry.images.isNotEmpty()) {
                 Spacer(Modifier.height(13.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     entry.images.chunked(2).forEach { row ->
@@ -154,24 +165,31 @@ fun DiaryDetailCard(vm: DiaryViewModel, entry: Entry, onEdit: () -> Unit, onDele
             Surface(color = Color(0xFFFFEFDF), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Text("今天的情绪", style = MaterialTheme.typography.titleMedium)
-                    entry.mood?.let { MoodBadge(it, Modifier.padding(top = 4.dp)) }
-                    EmotionDetail(vm, entry)
+                    if (entry.isSample) {
+                        Caption("示例主要情绪")
+                        entry.demoAnalysisTitle()?.let { AnalysisBadge(it) }
+                    } else {
+                        entry.mood?.let { MoodBadge(it, Modifier.padding(top = 4.dp)) }
+                        EmotionDetail(vm, entry)
+                    }
                 }
             }
             if (entry.tags.isNotEmpty()) {
                 Caption(entry.tags.joinToString("   ") { "#$it" }, Modifier.padding(top = 8.dp))
             }
-            Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onEdit, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
-                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("编辑")
-                }
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "日记操作") }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("删除日记") }, onClick = { menu = false; confirmingDelete = true })
+            if (!entry.isSample) {
+                Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = onEdit, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("编辑")
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "日记操作") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("删除日记") }, onClick = { menu = false; confirmingDelete = true })
+                        }
                     }
                 }
             }
@@ -190,6 +208,7 @@ fun DiaryDetailCard(vm: DiaryViewModel, entry: Entry, onEdit: () -> Unit, onDele
 
 @Composable
 fun SearchScreen(vm: DiaryViewModel) {
+    val outcomes by vm.emotionOverview.collectAsState()
     val query = vm.searchQuery
     val matches by remember(query) { vm.search(query) }.collectAsState(initial = null)
     val results = matches.orEmpty()
@@ -206,7 +225,7 @@ fun SearchScreen(vm: DiaryViewModel) {
             PaperCard {
                 results.forEachIndexed { index, entry ->
                     if (index > 0) HorizontalDivider(color = Line)
-                    EntryRow(entry, { vm.detail(entry) }, thumbnail = true)
+                    EntryRow(entry, { vm.detail(entry) }, thumbnail = true, analysisLabel = entry.analysisBadge(outcomes))
                 }
             }
         }
@@ -243,6 +262,31 @@ fun EntryImage(uri: String, modifier: Modifier) {
 @Composable
 internal fun ReviewLandscape(index: Int, modifier: Modifier) {
     Canvas(modifier) {
+        val colors = if (index % 2 == 0) listOf(Color(0xFFE7CBA4), Color(0xFFF6DAB4), Color(0xFFAE865D))
+            else listOf(Color(0xFFC9B4CC), Color(0xFFF2A993), Color(0xFFF9D397))
+        drawRect(Brush.verticalGradient(colors))
+        if (index % 2 == 0) {
+            val x = size.width * .43f
+            drawRect(Color(0xFFFBEAD1).copy(alpha = .64f), topLeft = Offset(size.width * .2f, 0f),
+                size = androidx.compose.ui.geometry.Size(size.width * .54f, size.height * .72f))
+            drawLine(Color(0xFFAF9770), Offset(x, 0f), Offset(x, size.height * .72f), 1.8.dp.toPx())
+            drawLine(Color(0xFFAF9770), Offset(size.width * .2f, size.height * .43f),
+                Offset(size.width * .74f, size.height * .43f), 1.3.dp.toPx())
+        } else {
+            drawCircle(Color(0xFFFFE4B4), size.height * .14f, Offset(size.width * .73f, size.height * .42f))
+            drawPath(Path().apply {
+                moveTo(0f, size.height * .82f); quadraticTo(size.width * .20f, size.height * .62f, size.width * .42f, size.height * .82f)
+                quadraticTo(size.width * .67f, size.height * .96f, size.width, size.height * .69f)
+                lineTo(size.width, size.height); lineTo(0f, size.height); close()
+            }, Color(0xFF756D65))
+        }
+    }
+}
+
+@Composable
+internal fun SampleLandscape(index: Int, modifier: Modifier) {
+    val label = if (index == 0) "示例图片：暖色窗景" else "示例图片：晚霞"
+    Canvas(modifier.semantics { contentDescription = label }) {
         val colors = if (index % 2 == 0) listOf(Color(0xFFE7CBA4), Color(0xFFF6DAB4), Color(0xFFAE865D))
             else listOf(Color(0xFFC9B4CC), Color(0xFFF2A993), Color(0xFFF9D397))
         drawRect(Brush.verticalGradient(colors))

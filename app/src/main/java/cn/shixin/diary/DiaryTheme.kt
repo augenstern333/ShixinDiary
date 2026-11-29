@@ -122,6 +122,44 @@ fun MoodBadge(mood: Mood, modifier: Modifier = Modifier) {
     }
 }
 
+internal fun analysisColor(title: String): Color = when (EmotionLabel.entries.firstOrNull { it.title == title }) {
+    EmotionLabel.JOY -> Color(0xFFFFE6A6)
+    EmotionLabel.SATISFACTION -> Color(0xFFFFDCBF)
+    EmotionLabel.ANTICIPATION -> Color(0xFFFFCC9D)
+    EmotionLabel.MOVED -> Color(0xFFF9C5B7)
+    EmotionLabel.AFFECTION -> Color(0xFFF4BDD3)
+    EmotionLabel.CALM -> Color(0xFFDDE8CB)
+    EmotionLabel.SADNESS -> Color(0xFFDCE7F2)
+    EmotionLabel.ANXIETY -> Color(0xFFF2D6A0)
+    EmotionLabel.ANGER -> Color(0xFFE7A394)
+    EmotionLabel.HURT -> Color(0xFFEBD4E3)
+    EmotionLabel.LONELINESS -> Color(0xFFDCD6E7)
+    EmotionLabel.GUILT -> Color(0xFFDBCABC)
+    EmotionLabel.SURPRISE -> Color(0xFFFFF2C9)
+    EmotionLabel.CONFUSION -> Color(0xFFE6DDF4)
+    null -> when (title) {
+        "无法判断" -> Color(0xFFE1E8ED)
+        "无明显情绪" -> Color(0xFFEDE4D9)
+        else -> Color(0xFFEFE6DE)
+    }
+}
+
+internal fun analysisSymbol(title: String): String =
+    EmotionLabel.entries.firstOrNull { it.title == title }?.symbol ?: when (title) {
+        "无明显情绪" -> "–"
+        "无法判断" -> "…"
+        "待重试" -> "↻"
+        else -> "…"
+    }
+
+@Composable
+internal fun AnalysisBadge(title: String) {
+    Surface(color = analysisColor(title), shape = CircleShape) {
+        Text("${analysisSymbol(title)} $title", Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+            color = Ink, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
 @Composable
 fun EmptyPaper(title: String, text: String, action: String? = null, onAction: () -> Unit = {}) {
     PaperCard(innerPadding = PaddingValues(22.dp)) {

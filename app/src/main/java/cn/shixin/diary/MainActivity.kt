@@ -51,6 +51,7 @@ private val tabs = listOf(
 fun ShixinApp(vm: DiaryViewModel) {
     val screen = vm.screen
     val entries by vm.entries.collectAsState(initial = emptyList())
+    val displayedEntries = remember(entries, vm.demoEntries) { entries.withDemoDiaries(vm.demoEntries) }
     val drafts by vm.drafts.collectAsState(initial = emptyList())
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -126,8 +127,8 @@ fun ShixinApp(vm: DiaryViewModel) {
                 return@Box
             }
             when (screen) {
-                Screen.HOME -> HomeScreen(vm, entries, drafts) { toast("日记已保存") }
-                Screen.DIARY -> DiaryScreen(vm, entries)
+                Screen.HOME -> HomeScreen(vm, displayedEntries, drafts) { toast("日记已保存") }
+                Screen.DIARY -> DiaryScreen(vm, displayedEntries)
                 Screen.REVIEW -> ReviewScreen(vm, entries)
                 Screen.PARTNER -> PartnerScreen(vm)
                 Screen.CHAT -> ChatScreen(vm)
@@ -137,7 +138,7 @@ fun ShixinApp(vm: DiaryViewModel) {
                 Screen.SETTINGS -> SettingsScreen(vm)
                 Screen.CONSENT -> ConsentScreen(vm)
                 Screen.DETAIL -> {
-                    val entry = entries.firstOrNull { it.id == vm.detailId }
+                    val entry = displayedEntries.firstOrNull { it.id == vm.detailId }
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                         if (entry == null) EmptyPaper("这篇日记已移除", "可以返回查看其他日记。", "返回", vm::back)
                         else DiaryDetailCard(vm, entry, { vm.edit(entry = entry) }, {

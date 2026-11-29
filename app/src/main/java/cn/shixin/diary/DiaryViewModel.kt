@@ -13,6 +13,7 @@ import java.io.IOException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -48,6 +49,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         private set
     internal val serviceConfigured = BuildConfig.EMOTION_API_URL.isNotBlank()
     internal val serviceLocation = if (BuildConfig.DEBUG) "本机调试服务" else "项目 HTTPS 服务"
+    internal val demoEntries = if (BuildConfig.DEBUG) demoDiaries(java.time.LocalDate.now()) else emptyList()
     val entries = repository.entries.catch { storageError = "无法读取本地日记。" }
     val drafts = repository.drafts.catch { storageError = "无法读取本地草稿。" }
     private val stack = mutableStateListOf(Screen.HOME)
@@ -113,10 +115,12 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun search(query: String) = repository.search(query).catch {
-        storageError = "搜索失败，请重试。"
-        emit(emptyList())
-    }
+    fun search(query: String) = repository.search(query)
+        .catch {
+            storageError = "搜索失败，请重试。"
+            emit(emptyList())
+        }
+        .map { it.withDemoDiaries(demoEntries.matchDemoDiaries(query)) }
 
     fun open(destination: Screen) {
         if (screen != destination) stack.add(destination)
