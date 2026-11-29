@@ -21,15 +21,22 @@ M1-A 的日记、自动草稿、图片、标签和搜索继续使用 Room 本地
 M1-B 通过项目 App API 使用组员交付的 `emotion_diary_v1` MacBERT 模型。日记保存后，WorkManager 按授权调度整篇分析。用户可修正主情绪、标记无明显情绪或撤销纠正。周/月回顾独立统计模型结果和手选心情。
 
 1. 解压 [模型发布包](https://github.com/augenstern333/ShixinDiary/releases/tag/emotion_diary_v1)，按包内说明准备 Python 3.10 和依赖。在模型目录运行 `python serve.py --device cpu --port 8000`。
-2. 在另一 PowerShell 窗口从本仓库根目录启动 App API。在本机生成短时凭据，并直接复制到剪贴板。
+2. 在另一 PowerShell 窗口从本仓库根目录启动 App API。首次使用或需要换发时，生成一次 30 天的本机联调凭据并复制到剪贴板。
 
    ```powershell
    $env:SHIXIN_EMOTION_SESSION_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(30))"
-   Set-Clipboard -Value $env:SHIXIN_EMOTION_SESSION_TOKEN
-   python -B backend/emotion_api.py --port 8001
+   python -B backend/emotion_api.py --issue-local-session
+   if ($LASTEXITCODE -eq 0) { Set-Clipboard -Value $env:SHIXIN_EMOTION_SESSION_TOKEN }
+   Remove-Item Env:SHIXIN_EMOTION_SESSION_TOKEN
    ```
 
-3. 模拟器 Debug 版使用 `10.0.2.2:8001`。打开「设置 → AI 与隐私」，填写连接凭据并单独开启「日记情绪分析」。Android 17 模拟器首次访问本机服务时还需同意系统本地网络权限。旧日记可在详情主动分析，新日记及修改后的正文会自动排队。服务和凭据重新启动后，需更新 App 中的凭据。
+   日常启动或重启只运行下面一行。若要换发，先停止 App API，再执行上面的命令并重新启动。Windows 下验签所需的摘要和到期时间保存在 `%LOCALAPPDATA%\ShixinDiary\emotion-local-session.json`。
+
+   ```powershell
+   python -B backend/emotion_api.py --port 8001 --local-session
+   ```
+
+3. 模拟器 Debug 版使用 `10.0.2.2:8001`。打开「设置 → AI 与隐私」，填写连接凭据并单独开启「日记情绪分析」。Android 17 模拟器首次访问本机服务时还需同意系统本地网络权限。旧日记可在详情主动分析，新日记及修改后的正文会自动排队。服务重启后继续使用原凭据，只有到期或手动换发时才需更新 App 中的凭据。
 
 两个 Python 服务只监听宿主机回环地址。发行版可通过 `-PshixinEmotionApiUrl=https://服务域名` 配置地址，默认在线模式不可用。公网部署需另行提供 HTTPS 和正式的会话签发。开发凭据请留在本机，不写入工程配置或 Git。
 

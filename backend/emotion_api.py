@@ -1,13 +1,16 @@
 """Local Shixin App API for the published MacBERT service."""
 import argparse
 from collections import deque
+from dataclasses import dataclass
 import hashlib
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
 import os
+from pathlib import Path
 import re
+import tempfile
 import threading
 import time
 from urllib.error import HTTPError, URLError
@@ -24,6 +27,7 @@ MODEL_ID = "emotion_diary_v1"
 MAX_INNER = 128 * 1024
 MAX_REQUEST = MAX_INNER + 512
 MAX_RESPONSE = 16 * 1024
+LOCAL_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
 
 
 class ApiError(Exception):
@@ -80,12 +84,60 @@ def prediction(data):
                 model_version=version, model_id=MODEL_ID, source="emotion_model_v1")
 
 
+@dataclass(frozen=True)
+class LocalSession:
+    digest: bytes
+    expires_at: int
+
+
+def session_digest(token):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{24,128}", token):
+        raise ValueError("Set a fresh URL-safe SHIXIN_EMOTION_SESSION_TOKEN of 24–128 characters")
+    return hashlib.sha256(("Bearer " + token).encode("ascii")).digest()
+
+
+def local_session_path():
+    user_state = os.environ.get("LOCALAPPDATA") or (Path.home() / ".local" / "state")
+    return Path(user_state) / "ShixinDiary" / "emotion-local-session.json"
+
+
+def issue_local_session(path, token):
+    digest = session_digest(token)
+    record = {"sha256": digest.hex(), "expires_at": int(time.time()) + LOCAL_SESSION_TTL_SECONDS}
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         prefix=".emotion-session-", delete=False) as output:
+            temporary = Path(output.name)
+            json.dump(record, output)
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def load_local_session(path):
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        digest, expiry = data["sha256"], data["expires_at"]
+        if not re.fullmatch(r"[a-f0-9]{64}", digest) or type(expiry) is not int or expiry <= 0:
+            raise ValueError
+        return LocalSession(bytes.fromhex(digest), expiry)
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("Invalid local credential file. Issue a new credential with --issue-local-session.") from None
+
+
 class EmotionApi:
     def __init__(self, session_token, predict, health=None, ttl_seconds=7200, requests_per_minute=30):
-        if not re.fullmatch(r"[A-Za-z0-9_-]{24,128}", session_token):
-            raise ValueError("Set a fresh URL-safe SHIXIN_EMOTION_SESSION_TOKEN of 24–128 characters")
-        self.token = ("Bearer " + session_token).encode()
-        self.expires_at = time.monotonic() + ttl_seconds
+        if isinstance(session_token, LocalSession):
+            self.token_digest = session_token.digest
+            self.expires_at = session_token.expires_at
+            self.session_clock = time.time
+        else:
+            self.token_digest = session_digest(session_token)
+            self.expires_at = time.monotonic() + ttl_seconds
+            self.session_clock = time.monotonic
         self.predict = predict
         self.health = health
         self.requests_per_minute = requests_per_minute
@@ -95,7 +147,8 @@ class EmotionApi:
         self.lock = threading.Lock()
 
     def authenticate(self, token):
-        if time.monotonic() >= self.expires_at or not hmac.compare_digest(self.token, token.encode("utf-8")):
+        incoming = hashlib.sha256(token.encode("utf-8")).digest()
+        if self.session_clock() >= self.expires_at or not hmac.compare_digest(self.token_digest, incoming):
             raise ApiError(401, "AUTH_REQUIRED")
 
     def analyze(self, data):
@@ -233,11 +286,29 @@ def main():
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument("--model-url", default=os.environ.get("MACBERT_INTERNAL_BASE_URL", "http://127.0.0.1:8000"))
     parser.add_argument("--model-timeout", type=int, choices=range(1, 56), default=40, metavar="1–55")
-    parser.add_argument("--session-seconds", type=int, choices=range(60, 86401), default=7200, metavar="60–86400")
+    parser.add_argument("--session-seconds", type=int, choices=range(60, 86401), metavar="60–86400")
+    local = parser.add_mutually_exclusive_group()
+    local.add_argument("--local-session", action="store_true", help="Use the saved 30-day local credential")
+    local.add_argument("--issue-local-session", action="store_true",
+                       help="Save or replace the 30-day local credential using the environment token, then exit")
     args = parser.parse_args()
-    model = ModelService(args.model_url, args.model_timeout)
-    api = EmotionApi(os.environ.get("SHIXIN_EMOTION_SESSION_TOKEN", ""), model.predict, model.health,
-                     ttl_seconds=args.session_seconds)
+    if args.session_seconds is not None and (args.local_session or args.issue_local_session):
+        parser.error("--session-seconds applies only to the temporary session")
+    token = os.environ.get("SHIXIN_EMOTION_SESSION_TOKEN", "")
+    try:
+        if args.issue_local_session:
+            issue_local_session(local_session_path(), token)
+            print("Saved the 30-day local credential.")
+            return
+        if args.local_session:
+            try:
+                token = load_local_session(local_session_path())
+            except FileNotFoundError:
+                parser.error("No local credential is saved. Run --issue-local-session first.")
+        model = ModelService(args.model_url, args.model_timeout)
+        api = EmotionApi(token, model.predict, model.health, ttl_seconds=args.session_seconds or 7200)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
     with make_server("127.0.0.1", args.port, api) as server:
         print(f"Shixin App API listening on 127.0.0.1:{server.server_port}", flush=True)
         server.serve_forever()

@@ -1,13 +1,17 @@
 import hashlib
 import json
 import secrets
+from pathlib import Path
+import tempfile
 import threading
 import unittest
 import uuid
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from emotion_api import EmotionApi, make_server
+from unittest.mock import patch
+
+from emotion_api import ApiError, EmotionApi, LOCAL_SESSION_TTL_SECONDS, issue_local_session, load_local_session, make_server
 
 
 class EmotionApiTest(unittest.TestCase):
@@ -66,6 +70,38 @@ class EmotionApiTest(unittest.TestCase):
         self.api.requests_per_minute = 1
         self.assertEqual(200, self.post(self.token)[0])
         self.assertEqual(429, self.post(self.token, request_id=str(uuid.uuid4()))[0])
+
+
+class LocalSessionTest(unittest.TestCase):
+    def test_persistent_credential_survives_restart_then_expires(self):
+        token = secrets.token_urlsafe(30)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "local-session.json"
+            with patch("emotion_api.time.time", return_value=100):
+                issue_local_session(path, token)
+            self.assertNotIn(token, path.read_text(encoding="utf-8"))
+            with patch("emotion_api.time.time", return_value=100 + LOCAL_SESSION_TTL_SECONDS - 1):
+                api = EmotionApi(load_local_session(path), lambda _: None)
+                api.authenticate("Bearer " + token)
+            with patch("emotion_api.time.time", return_value=100 + LOCAL_SESSION_TTL_SECONDS):
+                api = EmotionApi(load_local_session(path), lambda _: None)
+                with self.assertRaises(ApiError) as rejected:
+                    api.authenticate("Bearer " + token)
+                self.assertEqual(401, rejected.exception.status)
+
+    def test_rotation_rejects_old_credential_and_invalid_file_fails_closed(self):
+        old, latest = secrets.token_urlsafe(30), secrets.token_urlsafe(30)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "local-session.json"
+            issue_local_session(path, old)
+            issue_local_session(path, latest)
+            api = EmotionApi(load_local_session(path), lambda _: None)
+            with self.assertRaises(ApiError):
+                api.authenticate("Bearer " + old)
+            api.authenticate("Bearer " + latest)
+            path.write_text('{"sha256":"not-a-digest","expires_at":0}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_local_session(path)
 
 
 if __name__ == "__main__":
