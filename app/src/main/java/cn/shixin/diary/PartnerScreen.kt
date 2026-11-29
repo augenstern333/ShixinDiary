@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,10 +33,19 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -291,15 +302,39 @@ private fun ConversationRow(row: ConversationPreview, onOpen: () -> Unit) {
 
 @Composable
 fun PartnerComposer(vm: DiaryViewModel, modifier: Modifier = Modifier, onSend: () -> Unit) {
+    var edited by remember { mutableStateOf(TextFieldValue()) }
+    val value = edited.takeIf { it.text == vm.chatText }
+        ?: TextFieldValue(vm.chatText, selection = TextRange(vm.chatText.length))
+    fun change(next: TextFieldValue) {
+        edited = next
+        vm.chatText = next.text
+    }
+    val canSend = vm.chatText.isNotBlank() && !vm.chatSending
+    val submit = { if (canSend) onSend() }
     Surface(
         modifier.fillMaxWidth(), shape = CircleShape, color = Paper,
         border = androidx.compose.foundation.BorderStroke(1.dp, Line), shadowElevation = 1.dp
     ) {
         Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             TextField(
-                value = vm.chatText,
-                onValueChange = { vm.chatText = it },
-                modifier = Modifier.weight(1f),
+                value = value,
+                onValueChange = ::change,
+                modifier = Modifier.weight(1f).onPreviewKeyEvent { event ->
+                    if (event.key != Key.Enter && event.key != Key.NumPadEnter) {
+                        false
+                    } else {
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                            if (event.isShiftPressed) {
+                                val start = value.selection.min
+                                val text = value.text.replaceRange(start, value.selection.max, "\n")
+                                change(TextFieldValue(text, selection = TextRange(start + 1)))
+                            } else submit()
+                        }
+                        true
+                    }
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { submit() }),
                 placeholder = { Text("和我聊聊吧…", color = Muted) },
                 leadingIcon = { Icon(Icons.Default.Edit, null, tint = Accent, modifier = Modifier.size(20.dp)) },
                 trailingIcon = { PawMark(Modifier.size(20.dp), PeachSoft) },
@@ -312,7 +347,7 @@ fun PartnerComposer(vm: DiaryViewModel, modifier: Modifier = Modifier, onSend: (
             )
             Spacer(Modifier.width(6.dp))
             FilledIconButton(
-                onClick = onSend, enabled = vm.chatText.isNotBlank() && !vm.chatSending,
+                onClick = submit, enabled = canSend,
                 modifier = Modifier.size(44.dp),
                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = Peach, contentColor = Ink,
                     disabledContainerColor = PeachSoft, disabledContentColor = Muted)
