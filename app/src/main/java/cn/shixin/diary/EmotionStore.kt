@@ -27,7 +27,7 @@ internal enum class InferenceStatus(val wire: String) {
 
 internal enum class CorrectionKind { SET_EMOTION, MARK_NO_CLEAR, CLEAR_CORRECTION }
 internal enum class EmotionConsentKind(val key: String) {
-    EMOTION("allow_emotion_analysis"), AGENT_CHAT("allow_agent_chat")
+    EMOTION("allow_emotion_analysis"), AGENT_CHAT("allow_agent_chat"), PARTNER_DIARY("allow_partner_diary"), PARTNER_CARE("allow_partner_care")
 }
 
 internal data class EmotionPrediction(

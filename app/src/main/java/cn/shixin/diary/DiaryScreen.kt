@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +51,7 @@ private val longDate = DateTimeFormatter.ofPattern("yyyy年M月d日  EEEE", Loca
 private val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
 
 @Composable
-fun DiaryScreen(vm: DiaryViewModel, entries: List<Entry>) {
+fun DiaryScreen(vm: DiaryViewModel, entries: List<Entry>, bottomPadding: Dp) {
     val outcomes by vm.emotionOverview.collectAsState()
     val first = entries.firstOrNull()
     val day = vm.selectedDiaryDay ?: first?.date ?: LocalDate.now()
@@ -59,7 +60,7 @@ fun DiaryScreen(vm: DiaryViewModel, entries: List<Entry>) {
     val visibleWeek = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, bottom = 84.dp),
+            .padding(start = 16.dp, end = 16.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -103,11 +104,10 @@ fun DiaryScreen(vm: DiaryViewModel, entries: List<Entry>) {
                 onDelete = { vm.deleteEntry(feature.id) })
         }
 
-        val history = entries.filterNot { it.id == feature?.id }
-        if (history.isNotEmpty()) {
-            Text("历史日记", Modifier.padding(start = 5.dp), style = MaterialTheme.typography.titleLarge)
+        if (entries.isNotEmpty()) {
+            Text("最近记录", Modifier.padding(start = 5.dp), style = MaterialTheme.typography.titleLarge)
             PaperCard(innerPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
-                history.forEachIndexed { index, entry ->
+                entries.forEachIndexed { index, entry ->
                     if (index > 0) HorizontalDivider(color = Line)
                     EntryRow(entry, { vm.detail(entry) }, thumbnail = true, analysisLabel = entry.analysisBadge(outcomes))
                 }
@@ -126,8 +126,8 @@ private fun WeekArrow(previous: Boolean, onClick: () -> Unit) {
 
 @Composable
 fun DiaryDetailCard(vm: DiaryViewModel, entry: Entry, onEdit: () -> Unit, onDelete: () -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    var confirmingDelete by remember { mutableStateOf(false) }
+    var menu by remember(entry.id) { mutableStateOf(false) }
+    var confirmingDelete by remember(entry.id) { mutableStateOf(false) }
     Box {
         Surface(Modifier.matchParentSize().padding(start = 5.dp, end = 5.dp).offset(y = 5.dp),
             shape = PaperShape, color = Apricot) {}
@@ -161,17 +161,30 @@ fun DiaryDetailCard(vm: DiaryViewModel, entry: Entry, onEdit: () -> Unit, onDele
                     }
                 }
             }
-            Spacer(Modifier.height(13.dp))
-            Surface(color = Color(0xFFFFEFDF), shape = RoundedCornerShape(14.dp)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                    Text("今天的情绪", style = MaterialTheme.typography.titleMedium)
-                    if (entry.isSample) {
-                        Caption("示例主要情绪")
-                        entry.demoAnalysisTitle()?.let { AnalysisBadge(it) }
-                    } else {
-                        entry.mood?.let { MoodBadge(it, Modifier.padding(top = 4.dp)) }
-                        EmotionDetail(vm, entry)
+            Spacer(Modifier.height(12.dp))
+            if (entry.isSample) {
+                entry.demoAnalysisTitle()?.let { title ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("示例情绪", style = MaterialTheme.typography.labelMedium, color = Muted)
+                        AnalysisBadge(title)
                     }
+                }
+            } else {
+                entry.mood?.let { mood ->
+                    Row(
+                        modifier = Modifier.padding(bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("记录时的心情", style = MaterialTheme.typography.labelMedium, color = Muted)
+                        MoodBadge(mood)
+                    }
+                }
+                Surface(color = Cream, shape = RoundedCornerShape(12.dp)) {
+                    EmotionDetail(vm, entry, Modifier.padding(horizontal = 8.dp))
                 }
             }
             if (entry.tags.isNotEmpty()) {

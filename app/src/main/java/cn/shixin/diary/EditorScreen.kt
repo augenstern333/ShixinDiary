@@ -38,79 +38,99 @@ fun EditorScreen(vm: DiaryViewModel, onSaved: (String) -> Unit) {
             pickImages()
         }
     }
-    Column(
-        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
-    ) {
-        PaperCard(Modifier.padding(top = 9.dp)) {
-            OutlinedTextField(form.title, { vm.changeInput(vm.input.copy(title = it)) }, Modifier.fillMaxWidth(),
-                enabled = !vm.busy, singleLine = true, label = { Text("标题（可选）") }, shape = RoundedCornerShape(14.dp))
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(form.body, { vm.changeInput(vm.input.copy(body = it)) }, Modifier.fillMaxWidth(),
-                enabled = !vm.busy, minLines = 6, label = { Text("正文") }, placeholder = { Caption("今天发生了什么？") }, shape = RoundedCornerShape(14.dp))
-        }
-        PaperCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Glyph(DiaryGlyph.MOOD, tint = Accent)
-                Text("我的感受", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            PaperCard(Modifier.padding(top = 9.dp)) {
+                OutlinedTextField(form.title, { vm.changeInput(vm.input.copy(title = it)) }, Modifier.fillMaxWidth(),
+                    enabled = !vm.busy, singleLine = true, label = { Text("标题（可选）") }, shape = RoundedCornerShape(14.dp))
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(form.body, { vm.changeInput(vm.input.copy(body = it)) }, Modifier.fillMaxWidth(),
+                    enabled = !vm.busy, minLines = 6, label = { Text("正文") }, placeholder = { Caption("今天发生了什么？") }, shape = RoundedCornerShape(14.dp))
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Mood.entries.forEach { mood ->
-                    FilterChip(
-                        selected = form.mood == mood,
-                        onClick = { vm.changeInput(vm.input.copy(mood = if (form.mood == mood) null else mood)) },
-                        label = { Text(mood.title) }
-                    )
+            PaperCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Glyph(DiaryGlyph.MOOD, tint = Accent)
+                    Text("记录时的心情（可选）", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
                 }
-            }
-        }
-        PaperCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Glyph(DiaryGlyph.PHOTO, tint = Accent)
-                Text("图片", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
-                TextButton(enabled = form.images.size < 6 && !vm.busy, onClick = ::pickImages) { Text("从相册选择") }
-            }
-            if (form.images.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    form.images.forEach { uri ->
-                        Box {
-                            EntryImage(uri, Modifier.size(78.dp).clip(RoundedCornerShape(12.dp)))
-                            FilledTonalIconButton(
-                                onClick = { vm.changeInput(vm.input.copy(images = form.images - uri)) },
-                                modifier = Modifier.align(Alignment.TopEnd).size(30.dp)
-                            ) { Icon(Icons.Default.Close, "移除图片", modifier = Modifier.size(17.dp)) }
+                Caption("这项会计入回顾里的手选心情。", Modifier.padding(top = 3.dp, bottom = 5.dp))
+                Mood.entries.chunked(3).forEach { moods ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        moods.forEach { mood ->
+                            FilterChip(
+                                selected = form.mood == mood,
+                                onClick = { vm.changeInput(vm.input.copy(mood = mood.takeUnless { it == form.mood })) },
+                                modifier = Modifier.weight(1f),
+                                enabled = !vm.busy,
+                                label = { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text(mood.title) } },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = PeachSoft, selectedLabelColor = Accent
+                                )
+                            )
                         }
                     }
                 }
             }
-        }
-        PaperCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Glyph(DiaryGlyph.TAG, tint = Accent)
-                Text("标签", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                form.tags.forEach { tag ->
-                    InputChip(selected = true, onClick = { vm.changeInput(vm.input.copy(tags = form.tags - tag)) },
-                        label = { Text(tag) }, trailingIcon = { Icon(Icons.Default.Close, "移除标签", Modifier.size(13.dp)) })
+            PaperCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Glyph(DiaryGlyph.PHOTO, tint = Accent)
+                    Text("图片", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+                    TextButton(enabled = form.images.size < 6 && !vm.busy, onClick = ::pickImages) { Text("从相册选择") }
+                }
+                if (form.images.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        form.images.forEach { uri ->
+                            Box {
+                                EntryImage(uri, Modifier.size(78.dp).clip(RoundedCornerShape(12.dp)))
+                                FilledTonalIconButton(
+                                    onClick = { vm.changeInput(vm.input.copy(images = form.images - uri)) },
+                                    modifier = Modifier.align(Alignment.TopEnd).size(30.dp)
+                                ) { Icon(Icons.Default.Close, "移除图片", modifier = Modifier.size(17.dp)) }
+                            }
+                        }
+                    }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(tagText, { tagText = it }, Modifier.weight(1f),
-                    singleLine = true, placeholder = { Caption("例如：生活") }, label = { Text("添加标签") })
-                TextButton(enabled = tagText.isNotBlank() && !vm.busy, onClick = {
-                    vm.changeInput(vm.input.copy(tags = (form.tags + tagText.trim()).distinct()))
-                    tagText = ""
-                }) { Text("添加") }
+            PaperCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Glyph(DiaryGlyph.TAG, tint = Accent)
+                    Text("标签", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    form.tags.forEach { tag ->
+                        InputChip(selected = true, onClick = { vm.changeInput(vm.input.copy(tags = form.tags - tag)) },
+                            label = { Text(tag) }, trailingIcon = { Icon(Icons.Default.Close, "移除标签", Modifier.size(13.dp)) })
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(tagText, { tagText = it }, Modifier.weight(1f),
+                        singleLine = true, placeholder = { Caption("例如：生活") }, label = { Text("添加标签") })
+                    TextButton(enabled = tagText.isNotBlank() && !vm.busy, onClick = {
+                        vm.changeInput(vm.input.copy(tags = (form.tags + tagText.trim()).distinct()))
+                        tagText = ""
+                    }) { Text("添加") }
+                }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            OutlinedButton(
-                onClick = { vm.saveEditor(true, onSaved) },
-                modifier = Modifier.weight(1f).heightIn(min = 46.dp),
-                enabled = form.hasContent && !vm.busy
-            ) { Text("存为草稿") }
-            PrimaryButton("保存日记", { vm.saveEditor(false, onSaved) }, form.body.isNotBlank() && !vm.busy, Modifier.weight(1f))
+        Surface(color = Paper, shadowElevation = 1.dp) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = { vm.saveEditor(true, onSaved) },
+                    modifier = Modifier.heightIn(min = 46.dp),
+                    enabled = form.hasContent && !vm.busy
+                ) { Text("存为草稿") }
+                PrimaryButton(
+                    "保存日记", { vm.saveEditor(false, onSaved) },
+                    form.body.isNotBlank() && !vm.busy, Modifier.weight(1f)
+                )
+            }
         }
     }
 }

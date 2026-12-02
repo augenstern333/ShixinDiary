@@ -21,6 +21,7 @@ internal class ChatClient(private val baseUrl: String) {
         turn: ChatTurn,
         recent: List<ChatMessage>,
         token: String,
+        diaryContext: PartnerDiaryContext? = null,
         authorize: suspend (suspend () -> Unit) -> Boolean
     ): ChatReply? = suspendCancellableCoroutine { continuation ->
         val connection = URL("$baseUrl/api/v1/agent/chat").openConnection() as HttpURLConnection
@@ -30,7 +31,7 @@ internal class ChatClient(private val baseUrl: String) {
         CoroutineScope(continuation.context).launch(Dispatchers.IO) {
             val result = runCatching {
                 try {
-                    request(connection, turn, recent, token, authorize)
+                    request(connection, turn, recent, token, diaryContext, authorize)
                 } finally {
                     connection.disconnect()
                 }
@@ -44,13 +45,18 @@ internal class ChatClient(private val baseUrl: String) {
         turn: ChatTurn,
         recent: List<ChatMessage>,
         token: String,
+        diaryContext: PartnerDiaryContext?,
         authorize: suspend (suspend () -> Unit) -> Boolean
     ): ChatReply? {
         val history = JSONArray()
         recent.forEach { history.put(JSONObject().put("role", it.role).put("content", it.content)) }
-        val payload = JSONObject().put("request_id", turn.requestId).put("session_id", turn.sessionId)
+        val requestId = if (diaryContext == null) turn.requestId else {
+            java.util.UUID.nameUUIDFromBytes("${turn.requestId}:${diaryContext.key}".toByteArray()).toString()
+        }
+        val request = JSONObject().put("request_id", requestId).put("session_id", turn.sessionId)
             .put("message", turn.message).put("recent_messages", history).put("persona_version", turn.persona)
-            .toString().toByteArray(Charsets.UTF_8)
+        if (diaryContext != null) request.put("diary_context", diaryContext.diaries)
+        val payload = request.toString().toByteArray(Charsets.UTF_8)
         if (payload.size > 24 * 1024) throw ChatFailure("VALIDATION_ERROR")
         connection.requestMethod = "POST"
         connection.connectTimeout = 5_000
@@ -83,7 +89,7 @@ internal class ChatClient(private val baseUrl: String) {
             val result = connection.inputStream.use(::readJson)
             val reply = result.getString("reply").trim()
             val model = result.getString("model_id").trim()
-            if (result.getString("request_id") != turn.requestId || result.getString("status") != "succeeded" ||
+            if (result.getString("request_id") != requestId || result.getString("status") != "succeeded" ||
                 result.getString("persona_version") != turn.persona || reply.isEmpty() || model.isEmpty() || model.length > 120
             ) throw ChatFailure("INVALID_RESPONSE")
             return ChatReply(reply, model)

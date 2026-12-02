@@ -128,27 +128,52 @@ fun HomeScreen(
 fun HomeActions(vm: DiaryViewModel) {
     Row(Modifier.fillMaxWidth().background(Cream).padding(horizontal = 16.dp), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-            if (vm.catGreeting) {
-                Surface(
-                    modifier = Modifier.padding(start = 8.dp, bottom = 5.dp)
-                        .clickable(role = Role.Button) {
-                                vm.tab(Screen.PARTNER)
-                                vm.openChat()
-                            },
-                    shape = RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp),
-                    color = Paper, border = androidx.compose.foundation.BorderStroke(1.dp, Line)
-                ) { Text("想聊聊吗？ 去聊天 ›", Modifier.padding(12.dp), color = Accent, fontWeight = FontWeight.Medium) }
-            }
+
             Box(
                 Modifier.padding(start = 25.dp).size(100.dp, 66.dp)
                     .semantics { contentDescription = "小猫问候" }
-                    .clickable(role = Role.Button) { vm.catGreeting = !vm.catGreeting }
+                    .clickable(role = Role.Button) { vm.toggleCatGreeting() }
             ) { CatPortrait(Modifier.fillMaxSize()) }
         }
         NewDiaryButton(
             onClick = { vm.edit(fromQuick = true) },
             modifier = Modifier.padding(end = 4.dp, bottom = 10.dp)
         )
+    }
+}
+
+@Composable
+internal fun HomeCatOverlay(vm: DiaryViewModel, modifier: Modifier = Modifier) {
+    if (vm.catGreeting) {
+        Surface(
+            onClick = { vm.chatFromCatGreeting(vm.catGreetingText) },
+            modifier = modifier.widthIn(max = 300.dp),
+            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 5.dp),
+            color = Paper,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Line),
+            shadowElevation = 4.dp
+        ) {
+            Text(vm.catGreetingText, Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                color = Accent, fontWeight = FontWeight.Medium)
+        }
+    } else if (vm.carePrompt != null) {
+        Box(modifier.widthIn(max = 300.dp)) { PartnerCareCard(vm) }
+    }
+}
+
+@Composable
+internal fun PartnerCareCard(vm: DiaryViewModel) {
+    val prompt = vm.carePrompt ?: return
+    PaperCard {
+        Text(prompt.text)
+        Row {
+            androidx.compose.material3.TextButton(onClick = { vm.chatFromCatGreeting(prompt.text, fromCare = true) }) {
+                Text("聊聊")
+            }
+            androidx.compose.material3.TextButton(onClick = vm::dismissCarePrompt) {
+                Text("暂时不用")
+            }
+        }
     }
 }
 

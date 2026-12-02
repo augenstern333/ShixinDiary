@@ -83,41 +83,17 @@ internal data class EmotionOverview(
     val inferenceStatus: String?,
     val primaryEmotion: String?,
     val correction: String?,
-    val correctedEmotion: String?
+    val correctedEmotion: String?,
+    val confidence: Double? = null
 ) {
     val effectiveTitle: String
-        get() = when (correction) {
-            "MARK_NO_CLEAR" -> "无明显情绪"
-            "SET_EMOTION" -> EmotionLabel.fromCode(correctedEmotion)?.title ?: "未分析"
-            else -> when (inferenceStatus) {
-                "predicted" -> EmotionLabel.fromCode(primaryEmotion)?.title ?: "未分析"
-                "no_clear_emotion" -> "无明显情绪"
-                "uncertain" -> "无法判断"
-                else -> "未分析"
-            }
-        }
+        get() = effectiveEmotion("").title
 }
 
-@Dao
-internal interface EmotionDao {
-    @Query("SELECT * FROM online_consents ORDER BY purpose") fun consents(): Flow<List<OnlineConsent>>
-    @Query("SELECT * FROM online_consents WHERE purpose = :purpose") suspend fun consent(purpose: String): OnlineConsent?
-    @Upsert suspend fun putConsent(consent: OnlineConsent)
-
-    @Query("SELECT * FROM emotion_tasks WHERE activeSlot = 1") suspend fun active(): List<EmotionTask>
-    @Query("SELECT * FROM emotion_tasks WHERE diaryId = :diaryId AND activeSlot = 1") suspend fun active(diaryId: String): EmotionTask?
-    @Query("SELECT * FROM emotion_tasks WHERE id = :id") suspend fun task(id: String): EmotionTask?
-    @Upsert suspend fun putTask(task: EmotionTask)
-    @Insert suspend fun putResult(result: EmotionResult)
-    @Insert suspend fun putCorrection(correction: EmotionCorrection)
-
-    @Query("SELECT * FROM emotion_results WHERE diaryId = :diaryId ORDER BY finishedAt DESC, rowid DESC")
-    fun history(diaryId: String): Flow<List<EmotionResult>>
-
-    @Query("""
+private const val EMOTION_OVERVIEW = """
         SELECT d.id AS diaryId, d.content_version AS contentVersion, d.content_hash AS contentHash,
                t.state AS taskState, t.error AS error,
-               r.inferenceStatus AS inferenceStatus, r.primaryEmotion AS primaryEmotion,
+               r.inferenceStatus AS inferenceStatus, r.primaryEmotion AS primaryEmotion, r.confidence AS confidence,
                c.kind AS correction, c.emotion AS correctedEmotion
         FROM diaries d
         LEFT JOIN emotion_tasks t ON t.id = (
@@ -135,8 +111,29 @@ internal interface EmotionDao {
             WHERE diaryId = d.id AND contentVersion = d.content_version AND contentHash = d.content_hash
             ORDER BY id DESC LIMIT 1
         )
-    """)
+"""
+
+@Dao
+internal interface EmotionDao {
+    @Query("SELECT * FROM online_consents ORDER BY purpose") fun consents(): Flow<List<OnlineConsent>>
+    @Query("SELECT * FROM online_consents WHERE purpose = :purpose") suspend fun consent(purpose: String): OnlineConsent?
+    @Upsert suspend fun putConsent(consent: OnlineConsent)
+
+    @Query("SELECT * FROM emotion_tasks WHERE activeSlot = 1") suspend fun active(): List<EmotionTask>
+    @Query("SELECT * FROM emotion_tasks WHERE diaryId = :diaryId AND activeSlot = 1") suspend fun active(diaryId: String): EmotionTask?
+    @Query("SELECT * FROM emotion_tasks WHERE id = :id") suspend fun task(id: String): EmotionTask?
+    @Upsert suspend fun putTask(task: EmotionTask)
+    @Insert suspend fun putResult(result: EmotionResult)
+    @Insert suspend fun putCorrection(correction: EmotionCorrection)
+
+    @Query("SELECT * FROM emotion_results WHERE diaryId = :diaryId ORDER BY finishedAt DESC, rowid DESC")
+    fun history(diaryId: String): Flow<List<EmotionResult>>
+
+    @Query(EMOTION_OVERVIEW)
     fun overview(): Flow<List<EmotionOverview>>
+
+    @Query(EMOTION_OVERVIEW + " WHERE d.id IN (:ids)")
+    suspend fun partnerOverview(ids: List<String>): List<EmotionOverview>
 }
 
 internal val MIGRATION_1_2 = object : Migration(1, 2) {

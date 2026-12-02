@@ -27,7 +27,11 @@ enum class Screen(val title: String) {
 
 internal enum class OnlineFeature(val purpose: EmotionConsentKind, val title: String, val description: String) {
     EMOTION(EmotionConsentKind.EMOTION, "日记情绪分析", "将正式日记正文和分析所需的编号发送给项目的 MacBERT 服务。"),
-    CHAT(EmotionConsentKind.AGENT_CHAT, "伙伴聊天", "将当前消息和必要的近期对话经项目后端发送给 DeepSeek 处理。")
+    CHAT(EmotionConsentKind.AGENT_CHAT, "伙伴聊天", "将当前消息和必要的近期对话经项目后端发送给 DeepSeek 处理。"),
+    PARTNER_DIARY(EmotionConsentKind.PARTNER_DIARY, "让小猫了解我的日记",
+        "开启后，在线聊天可能将近 7 天最多 3 篇正式日记的日期、标题、正文片段和有效情绪经项目后端发送给 DeepSeek。首页问候只使用情绪概况。"),
+    PARTNER_CARE(EmotionConsentKind.PARTNER_CARE, "小猫主动关心",
+        "允许小猫在 App 内偶尔邀请你分享开心的事，或在你心情不好时陪你聊聊。需要开启伙伴聊天和日记感知。")
 }
 
 class DiaryViewModel(application: Application) : AndroidViewModel(application) {
@@ -83,6 +87,16 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     var selectedDiaryDay by mutableStateOf<java.time.LocalDate?>(null)
         private set
     var catGreeting by mutableStateOf(false)
+        private set
+    internal var catGreetingText by mutableStateOf("")
+        private set
+    internal var carePrompt by mutableStateOf<PartnerCarePrompt?>(null)
+        private set
+    internal var chatGreetingIntro by mutableStateOf<String?>(null)
+        private set
+    private val partnerPreferences = application.getSharedPreferences("partner_home", android.content.Context.MODE_PRIVATE)
+    private var greetingJob: Job? = null
+    private var cachedGreeting: Pair<String, String>? = null
     var chatText by mutableStateOf("")
 
     private val saves = Mutex()
@@ -128,11 +142,14 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
 
     fun tab(destination: Screen) {
         catGreeting = false
+        clearGreeting()
+        chatGreetingIntro = null
         stack.clear()
         stack.add(destination)
     }
 
     fun back() {
+        if (screen == Screen.CHAT) chatGreetingIntro = null
         if (stack.size > 1) stack.removeAt(stack.lastIndex)
         else if (screen != Screen.HOME) tab(Screen.HOME)
     }
@@ -324,10 +341,19 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         if (feature == OnlineFeature.CHAT) {
             chatRecovery.join()
             chatStore.setConsent(allowed)
-            if (!allowed) chatJob?.cancel()
+            if (!allowed) {
+                chatJob?.cancel()
+                clearDiaryPrompts()
+            }
+            return@write
+        }
+        if (feature == OnlineFeature.PARTNER_DIARY) {
+            chatStore.setDiaryConsent(allowed)
+            if (!allowed) clearDiaryPrompts()
             return@write
         }
         val canceled = repository.emotions.setConsent(feature.purpose, allowed)
+        if (feature == OnlineFeature.PARTNER_CARE && !allowed) carePrompt = null
         if (canceled.isNotEmpty()) EmotionScheduling.cancel(getApplication<Application>(), canceled)
         if (feature == OnlineFeature.EMOTION && allowed) scheduleEmotion()
     }
@@ -381,6 +407,92 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun fallbackGreeting() = localCatGreeting(
+        java.time.LocalDate.now(), chat.value.any { it.state == "SENT" }
+    )
+
+    private fun clearGreeting() {
+        greetingJob?.cancel()
+        catGreetingText = fallbackGreeting()
+    }
+
+    private fun clearDiaryPrompts() {
+        clearGreeting()
+        cachedGreeting = null
+        carePrompt = null
+        chatGreetingIntro = null
+    }
+
+    internal fun toggleCatGreeting() {
+        catGreeting = !catGreeting
+        if (catGreeting) refreshCatGreeting() else clearGreeting()
+    }
+
+    internal fun refreshCatGreeting() {
+        if (!ready || !catGreeting || screen != Screen.HOME) return
+        clearGreeting()
+        greetingJob = viewModelScope.launch {
+            reportFailure {
+                val context = chatStore.homeContext() ?: return@reportFailure
+                if (context.moodSignals.isEmpty()) return@reportFailure
+                val key = "${java.time.LocalDate.now()}:${context.key}"
+                cachedGreeting?.takeIf { it.first == key }?.let {
+                    catGreetingText = it.second
+                    return@reportFailure
+                }
+                if (!chatServiceConfigured || !canReachLocalEmotionService(getApplication<Application>())) return@reportFailure
+                val token = chatSession.token() ?: return@reportFailure
+                val turn = greetingTurn(context.moodSignals)
+                val reply = try {
+                    chatClient.send(turn, emptyList(), token) { send -> chatStore.sendGreetingIfAllowed(context.key, send) }
+                } catch (_: IOException) {
+                    null
+                }
+                if (screen == Screen.HOME && catGreeting && chatStore.homeContext()?.key == context.key) {
+                    val line = reply?.text?.takeIf { it.length in 1..45 && !it.contains('\n') } ?: fallbackGreeting()
+                    cachedGreeting = key to line
+                    catGreetingText = line
+                }
+            }
+        }
+    }
+
+    internal fun refreshCarePrompt() {
+        if (!ready || screen !in setOf(Screen.HOME, Screen.PARTNER)) return
+        viewModelScope.launch {
+            reportFailure {
+                val enabled = consentState.value.any { it.purpose == EmotionConsentKind.PARTNER_CARE.key && it.granted }
+                val context = if (enabled) chatStore.homeContext() else null
+                val topic = context?.let { careTopic(it.moodSignals) }
+                if (context == null || topic == null) {
+                    carePrompt = null
+                    return@reportFailure
+                }
+                if (carePrompt?.key == context.key || screen !in setOf(Screen.HOME, Screen.PARTNER)) return@reportFailure
+                carePrompt = null
+                val now = System.currentTimeMillis()
+                val last = partnerPreferences.getLong("care_last_shown", 0)
+                if (now - last < 24 * 60 * 60 * 1000L) return@reportFailure
+                partnerPreferences.edit().putLong("care_last_shown", now).apply()
+                val text = if (topic == EmotionLabel.JOY) "喵，想和我分享那件开心的事吗？"
+                else "喵，我在这里。想停一停，聊两句吗？"
+                carePrompt = PartnerCarePrompt(context.key, text)
+            }
+        }
+    }
+
+    internal fun dismissCarePrompt() {
+        partnerPreferences.edit().putLong("care_last_shown", System.currentTimeMillis()).apply()
+        carePrompt = null
+    }
+
+    internal fun chatFromCatGreeting(text: String, fromCare: Boolean = false) {
+        if (fromCare) dismissCarePrompt()
+        if (catGreeting) toggleCatGreeting()
+        chatGreetingIntro = text
+        openChat()
+    }
+
     fun openChat(prompt: String? = null) {
         if (prompt != null && chatText.isBlank()) chatText = prompt
         open(Screen.CHAT)
@@ -396,6 +508,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         submitChat {
             chatStore.start(message)?.also {
                 if (chatText.trim() == message) chatText = ""
+                chatGreetingIntro = null
             }
         }
     }
@@ -424,10 +537,13 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
                         throw ChatFailure("LOCAL_NETWORK_PERMISSION")
                     }
                     val token = chatSession.token() ?: throw ChatFailure("UNAUTHORIZED")
-                    val reply = chatClient.send(turn, chatStore.recent(turn), token) { send ->
-                        chatStore.sendIfAllowed(turn, send)
+                    val context = chatStore.diaryContext(turn)
+                    val reply = chatClient.send(turn, chatStore.recent(turn, context), token, context) { send ->
+                        if (context == null) chatStore.sendIfAllowed(turn, send)
+                        else chatStore.sendWithDiaryIfAllowed(turn, context, send)
                     }
-                    if (reply != null) chatStore.complete(turn, reply)
+                    if (reply != null) chatStore.complete(turn, reply, context)
+                    else chatStore.fail(turn, "DIARY_CONTEXT_CHANGED")
                 } catch (error: ChatFailure) {
                     chatStore.fail(turn, error.code, error.retryAfterMs)
                 } catch (_: IOException) {

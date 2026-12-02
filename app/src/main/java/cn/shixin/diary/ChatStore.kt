@@ -33,7 +33,8 @@ internal data class ChatTurn(
     val modelId: String? = null,
     val error: String? = null,
     val retryAt: Long = 0,
-    val persona: String = CAT_PERSONA
+    val persona: String = CAT_PERSONA,
+    val diaryContextKey: String? = null
 ) {
     val createdOn: java.time.LocalDate
         get() = java.time.Instant.ofEpochMilli(createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
@@ -50,9 +51,11 @@ internal interface ChatDao {
     @Query("SELECT EXISTS(SELECT 1 FROM chat_turns WHERE state = 'SENDING')") suspend fun sending(): Boolean
     @Query("""
         SELECT * FROM chat_turns WHERE sessionId = :session AND sequence < :before
-        AND state = 'SENT' AND reply IS NOT NULL ORDER BY sequence DESC LIMIT 5
+        AND state = 'SENT' AND reply IS NOT NULL
+        AND (diaryContextKey IS NULL OR diaryContextKey = :contextKey)
+        ORDER BY sequence DESC LIMIT 5
     """)
-    suspend fun previous(session: String, before: Long): List<ChatTurn>
+    suspend fun previous(session: String, before: Long, contextKey: String?): List<ChatTurn>
     @Insert suspend fun insert(turn: ChatTurn): Long
     @Update suspend fun update(turn: ChatTurn)
     @Query("UPDATE chat_turns SET state = 'FAILED', error = :reason, retryAt = 0 WHERE state = 'SENDING'")
@@ -77,6 +80,29 @@ internal class ChatStore(private val database: DiaryDatabase) {
         }
     }
 
+    suspend fun setDiaryConsent(granted: Boolean) = sendGate.withLock {
+        database.withTransaction {
+            val purpose = EmotionConsentKind.PARTNER_DIARY.key
+            val previous = database.emotionDao().consent(purpose)
+            if (previous?.granted != granted) {
+                database.emotionDao().putConsent(OnlineConsent(purpose, granted, (previous?.revision ?: 0) + 1))
+            }
+        }
+    }
+
+    suspend fun homeContext(): PartnerDiaryContext? = database.withTransaction {
+        val chatRevision = revision() ?: return@withTransaction null
+        database.partnerDiaryContext(chatRevision)
+    }
+
+    suspend fun sendGreetingIfAllowed(key: String, send: suspend () -> Unit): Boolean = sendGate.withLock {
+        database.withTransaction {
+            if (homeContext()?.key != key) return@withTransaction false
+            send()
+            true
+        }
+    }
+
     suspend fun recoverInterrupted() = database.withTransaction { dao.interrupt("INTERRUPTED") }
 
     suspend fun start(message: String): ChatTurn? = database.withTransaction {
@@ -97,10 +123,15 @@ internal class ChatStore(private val database: DiaryDatabase) {
             .also { dao.update(it) }
     }
 
-    suspend fun recent(turn: ChatTurn): List<ChatMessage> {
-        var remaining = 7500 - turn.message.toByteArray(Charsets.UTF_8).size
+    suspend fun diaryContext(turn: ChatTurn): PartnerDiaryContext? = database.withTransaction {
+        if (current(turn) == null) return@withTransaction null
+        database.partnerDiaryContext(turn.consentRevision)
+    }
+
+    suspend fun recent(turn: ChatTurn, diaryContext: PartnerDiaryContext? = null): List<ChatMessage> {
+        var remaining = (if (diaryContext == null) 7500 else 2000) - turn.message.toByteArray(Charsets.UTF_8).size
         val selected = mutableListOf<ChatTurn>()
-        for (earlier in dao.previous(turn.sessionId, turn.sequence)) {
+        for (earlier in dao.previous(turn.sessionId, turn.sequence, diaryContext?.key)) {
             val reply = checkNotNull(earlier.reply)
             val size = earlier.message.toByteArray(Charsets.UTF_8).size + reply.toByteArray(Charsets.UTF_8).size
             if (size > remaining) break
@@ -118,9 +149,28 @@ internal class ChatStore(private val database: DiaryDatabase) {
         true
     }
 
-    suspend fun complete(turn: ChatTurn, result: ChatReply): Boolean = database.withTransaction {
+    suspend fun sendWithDiaryIfAllowed(
+        turn: ChatTurn, context: PartnerDiaryContext, send: suspend () -> Unit
+    ): Boolean = sendGate.withLock {
+        database.withTransaction {
+            if (current(turn) == null || database.partnerDiaryContext(turn.consentRevision)?.key != context.key) {
+                return@withTransaction false
+            }
+            send()
+            true
+        }
+    }
+
+    suspend fun complete(
+        turn: ChatTurn, result: ChatReply, context: PartnerDiaryContext? = null
+    ): Boolean = database.withTransaction {
         val row = current(turn) ?: return@withTransaction false
-        dao.update(row.copy(state = "SENT", reply = result.text, replyId = UUID.randomUUID().toString(),
+        if (context != null && database.partnerDiaryContext(turn.consentRevision)?.key != context.key) {
+            dao.update(row.copy(state = "FAILED", error = "DIARY_CONTEXT_CHANGED"))
+            return@withTransaction false
+        }
+        dao.update(row.copy(state = "SENT", diaryContextKey = context?.key,
+            reply = result.text, replyId = UUID.randomUUID().toString(),
             repliedAt = System.currentTimeMillis(), modelId = result.modelId))
         true
     }
@@ -148,5 +198,11 @@ internal val MIGRATION_2_3 = object : Migration(2, 3) {
             )
         """.trimIndent())
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_chat_turns_requestId ON chat_turns (requestId)")
+    }
+}
+
+internal val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE chat_turns ADD COLUMN diaryContextKey TEXT")
     }
 }

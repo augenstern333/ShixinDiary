@@ -143,6 +143,12 @@ internal interface DiaryDao {
     @Query("SELECT * FROM diaries WHERE id = :id")
     suspend fun diary(id: String): DiaryRecord?
 
+    @Query("""
+        SELECT * FROM diaries WHERE entry_local_date BETWEEN :from AND :through AND TRIM(body) != ''
+        ORDER BY entry_local_date DESC, created_at DESC, id LIMIT 3
+    """)
+    suspend fun recentPartnerDiaries(from: String, through: String): List<DiaryRow>
+
     @Upsert suspend fun putDiary(row: DiaryRow)
     @Upsert suspend fun putDraft(row: DraftRow)
 
@@ -166,7 +172,7 @@ internal interface DiaryDao {
 @Database(
     entities = [DiaryRow::class, DraftRow::class, MediaRow::class, TagRow::class, DiaryTagRow::class,
         OnlineConsent::class, EmotionTask::class, EmotionResult::class, EmotionCorrection::class, ChatTurn::class],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 internal abstract class DiaryDatabase : RoomDatabase() {

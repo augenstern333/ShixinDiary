@@ -66,6 +66,17 @@ class ChatApiTest(unittest.TestCase):
         self.assertEqual(400, self.post(self.token, message=" ")[0])
         self.assertFalse(self.calls)
 
+    def test_diary_context_is_optional_bounded_and_separate_from_instructions(self):
+        diary = {"date": "2026-11-29", "title": "课程", "excerpt": "项目通过初审。"}
+        self.assertEqual(200, self.post(self.token, diary_context=[diary])[0])
+        messages = self.calls[-1]
+        self.assertNotIn(diary["excerpt"], messages[0]["content"])
+        self.assertIn(diary["excerpt"], messages[-1]["content"])
+        self.assertEqual(409, self.post(self.token)[0])
+        self.assertEqual(400, self.post(self.token, request_id=str(uuid4()), diary_context=[diary] * 4)[0])
+        self.assertEqual(200, self.post(self.token, request_id=str(uuid4()))[0])
+        self.assertEqual(self.data["message"], self.calls[-1][-1]["content"])
+
     def test_empty_reply_is_retryable_and_rate_limit_reports_delay(self):
         self.api.provider = lambda messages: ("", "fixture-model")
         self.assertEqual(502, self.post(self.token)[0])

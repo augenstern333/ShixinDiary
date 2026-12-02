@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -58,12 +59,21 @@ fun ShixinApp(vm: DiaryViewModel) {
     val focus = LocalFocusManager.current
     val keyboard = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val rootScreen = tabs.any { it.first == screen }
+    val showDiaryFab = !keyboard && (screen == Screen.DIARY || screen == Screen.REVIEW)
+    val scrollBottomPadding = if (showDiaryFab) 88.dp else 16.dp
     val toast: (String) -> Unit = { message ->
         focus.clearFocus()
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             snackbar.showSnackbar(message, duration = SnackbarDuration.Short)
         }
+    }
+
+    val permissions by vm.consentState.collectAsState()
+    val emotionResults by vm.emotionOverview.collectAsState()
+    LaunchedEffect(screen, entries, permissions, emotionResults, vm.ready) {
+        if (screen == Screen.HOME || screen == Screen.PARTNER) vm.refreshCarePrompt()
+        if (screen == Screen.HOME && vm.catGreeting) vm.refreshCatGreeting()
     }
 
     LaunchedEffect(vm.storageError) {
@@ -83,7 +93,19 @@ fun ShixinApp(vm: DiaryViewModel) {
         topBar = {
             if (!rootScreen) {
                 TopAppBar(
-                    title = { Text(if (screen == Screen.EDIT) vm.editorTitle else screen.title) },
+                    title = {
+                        if (screen == Screen.CHAT) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CatPortrait(Modifier.size(38.dp, 27.dp))
+                                Text(screen.title, style = MaterialTheme.typography.titleMedium)
+                            }
+                        } else {
+                            Text(if (screen == Screen.EDIT) vm.editorTitle else screen.title)
+                        }
+                    },
                     navigationIcon = {
                         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回") }
                     },
@@ -112,24 +134,27 @@ fun ShixinApp(vm: DiaryViewModel) {
             }
         },
         floatingActionButton = {
-            if ((screen == Screen.DIARY || screen == Screen.REVIEW) && !keyboard) {
-                NewDiaryButton(onClick = { vm.edit() })
-            }
+            if (showDiaryFab) NewDiaryButton(onClick = { vm.edit() })
         },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             if (!vm.ready) {
-                Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
                     if (vm.loading) CircularProgressIndicator()
                     else EmptyPaper("无法打开本地日记", "可以重试读取。", "重试", vm::loadDrafts)
                 }
                 return@Box
             }
             when (screen) {
-                Screen.HOME -> HomeScreen(vm, displayedEntries, drafts) { toast("日记已保存") }
-                Screen.DIARY -> DiaryScreen(vm, displayedEntries)
-                Screen.REVIEW -> ReviewScreen(vm, entries)
+                Screen.HOME -> {
+                    HomeScreen(vm, displayedEntries, drafts) { toast("日记已保存") }
+                    if (!keyboard) HomeCatOverlay(
+                        vm, Modifier.align(Alignment.BottomStart).padding(start = 24.dp, end = 16.dp, bottom = 6.dp)
+                    )
+                }
+                Screen.DIARY -> DiaryScreen(vm, displayedEntries, scrollBottomPadding)
+                Screen.REVIEW -> ReviewScreen(vm, entries, scrollBottomPadding)
                 Screen.PARTNER -> PartnerScreen(vm)
                 Screen.CHAT -> ChatScreen(vm)
                 Screen.DRAFTS -> DraftsScreen(vm, drafts)

@@ -23,44 +23,74 @@ import androidx.compose.ui.unit.dp
 fun ChatScreen(vm: DiaryViewModel) {
     val chat by vm.chat.collectAsState()
     val chatState = rememberLazyListState()
-    var positioned by remember { mutableStateOf(false) }
-    LaunchedEffect(chat.size, chat.lastOrNull()?.state) {
-        if (chat.isEmpty()) return@LaunchedEffect
-        val lastVisible = chatState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-        if (!positioned || lastVisible >= chat.lastIndex) chatState.scrollToItem(chat.size)
-        positioned = true
+    val greeting = vm.chatGreetingIntro
+    val latestTurn = chat.lastOrNull()
+    var followLatest by remember { mutableStateOf(true) }
+
+    LaunchedEffect(chatState) {
+        snapshotFlow {
+            if (chatState.isScrollInProgress) !chatState.canScrollBackward else null
+        }.collect { pinned -> if (pinned != null) followLatest = pinned }
     }
-    Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CatPortrait(Modifier.size(68.dp, 45.dp))
-            Column(Modifier.padding(start = 10.dp)) {
-                Text("小猫伙伴", style = MaterialTheme.typography.headlineMedium)
-                Caption("伙伴聊天")
+    LaunchedEffect(latestTurn?.requestId, latestTurn?.state, greeting) {
+        if (followLatest) chatState.requestScrollToItem(0)
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            state = chatState,
+            reverseLayout = true,
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
+            contentPadding = PaddingValues(vertical = 12.dp)
+        ) {
+            greeting?.let { text ->
+                item(key = "latest-greeting") { ChatBubble(text, own = false) }
             }
-        }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = chatState,
-            verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
-            item { ChatBubble("你好呀。今天有什么想说的？", own = false) }
-            items(chat, key = { it.requestId }) { turn ->
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            items(chat.asReversed(), key = ChatTurn::requestId) { turn ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ChatBubble(turn.message, own = true)
                     when (turn.state) {
-                        "SENDING" -> Caption("小猫正在思考…")
-                        "FAILED" -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            Caption(chatErrorText(turn.error), Modifier.weight(1f))
-                            if (turn.error in setOf("UNAUTHORIZED", "LOCAL_NETWORK_PERMISSION")) {
-                                TextButton(onClick = { vm.open(Screen.CONSENT) }) { Text("连接设置") }
-                            }
-                            TextButton(enabled = !vm.chatSending, onClick = { vm.retryChat(turn.requestId) }) {
-                                Text("重试")
-                            }
+                        "SENDING" -> Row(
+                            Modifier.padding(start = 4.dp, top = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(Modifier.size(12.dp), color = Accent, strokeWidth = 2.dp)
+                            Caption("小猫正在思考…")
                         }
+                        "FAILED" -> ChatFailureMessage(
+                            turn, vm.chatSending, onSettings = { vm.open(Screen.CONSENT) },
+                            onRetry = { vm.retryChat(turn.requestId) }
+                        )
                         else -> turn.reply?.let { ChatBubble(it, own = false) }
                     }
                 }
             }
+            if (chat.isNotEmpty() || greeting == null) {
+                item(key = "opening-greeting") { ChatBubble("你好呀。今天有什么想说的？", own = false) }
+            }
         }
-        PartnerComposer(vm, Modifier.padding(vertical = 8.dp), onSend = vm::sendChat)
+        PartnerComposer(vm, Modifier.padding(top = 4.dp, bottom = 8.dp), onSend = {
+            followLatest = true
+            vm.sendChat()
+        })
+    }
+}
+
+@Composable
+private fun ChatFailureMessage(turn: ChatTurn, sending: Boolean, onSettings: () -> Unit, onRetry: () -> Unit) {
+    val settingsLabel = when (turn.error) {
+        "UNAUTHORIZED", "LOCAL_NETWORK_PERMISSION" -> "连接设置"
+        "CONSENT_REQUIRED" -> "去授权"
+        else -> null
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Caption(chatErrorText(turn.error))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            settingsLabel?.let { TextButton(onClick = onSettings) { Text(it) } }
+            TextButton(enabled = !sending, onClick = onRetry) { Text("重试") }
+        }
     }
 }
 
@@ -72,6 +102,7 @@ private fun chatErrorText(code: String?) = when (code) {
     "UNAUTHORIZED" -> "聊天凭据未通过验证，请检查连接设置。"
     "LOCAL_NETWORK_PERMISSION" -> "先允许访问本机服务，再重试。"
     "CONSENT_REQUIRED" -> "聊天授权已关闭，消息已保留。"
+    "DIARY_CONTEXT_CHANGED" -> "近期日记或授权已更新，可以重试这条消息。"
     "CONTENT_FILTERED" -> "这条消息暂时无法获得回复。"
     "VALIDATION_ERROR" -> "消息超出服务允许的长度。"
     "INTERRUPTED" -> "上次发送已中断，可以重试。"
@@ -80,11 +111,18 @@ private fun chatErrorText(code: String?) = when (code) {
 
 @Composable
 private fun ChatBubble(text: String, own: Boolean) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = if (own) Alignment.CenterEnd else Alignment.CenterStart) {
-        Surface(shape = RoundedCornerShape(17.dp), color = if (own) PeachSoft else Paper,
-            border = androidx.compose.foundation.BorderStroke(1.dp, Line),
-            modifier = Modifier.fillMaxWidth(.82f)) {
-            Text(text, Modifier.padding(13.dp), style = MaterialTheme.typography.bodyLarge)
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = if (own) Alignment.CenterEnd else Alignment.CenterStart) {
+        val shape = RoundedCornerShape(
+            topStart = 17.dp, topEnd = 17.dp,
+            bottomStart = if (own) 17.dp else 5.dp, bottomEnd = if (own) 5.dp else 17.dp
+        )
+        Surface(
+            modifier = Modifier.widthIn(max = maxWidth * .86f),
+            shape = shape, color = if (own) PeachSoft else Paper,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+        ) {
+            Text(text, Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.bodyLarge.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph))
         }
     }
 }
@@ -117,7 +155,7 @@ fun ConsentScreen(vm: DiaryViewModel) {
     var editingSession by remember { mutableStateOf<OnlineFeature?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Caption("两项授权相互独立，你可以随时关闭。")
+        Caption("你可以随时调整各项授权。")
         OnlineFeature.entries.forEach { feature ->
             PaperCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {

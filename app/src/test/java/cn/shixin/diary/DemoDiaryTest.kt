@@ -68,4 +68,38 @@ class DemoDiaryTest {
         val emptyWeek = selectReviewRecords(emptyList(), samples, weekStart, weekEnd, false)
         assertEquals(samples, emptyWeek.entries)
     }
+
+    @Test
+    fun reviewSeparatesMarkedMoodsFromCompletedCurrentModelResults() {
+        val today = LocalDate.of(2026, 12, 2)
+        val sample = demoDiaries(today).first()
+        val completed = sample.copy(id = "completed", isSample = false, contentVersion = 2, contentHash = "current")
+        val stale = completed.copy(id = "stale", date = today.minusDays(1), mood = null)
+        val localOnly = completed.copy(id = "local", body = "好焦虑。", mood = null)
+        val review = ReviewRecords(listOf(completed, stale, localOnly, sample), samplesAvailable = true)
+        val result = EmotionOverview(
+            diaryId = completed.id,
+            contentVersion = completed.contentVersion,
+            contentHash = completed.contentHash,
+            taskState = null,
+            error = null,
+            inferenceStatus = InferenceStatus.UNCERTAIN.wire,
+            primaryEmotion = null,
+            correction = null,
+            correctedEmotion = null
+        )
+        val outcomes = mapOf(
+            completed.id to result,
+            stale.id to result.copy(diaryId = stale.id, contentVersion = 1, inferenceStatus = InferenceStatus.PREDICTED.wire),
+            localOnly.id to result.copy(diaryId = localOnly.id, inferenceStatus = null),
+            sample.id to result.copy(diaryId = sample.id, contentVersion = sample.contentVersion, contentHash = sample.contentHash)
+        )
+
+        val moods = review.moodSummary()
+        assertEquals(mapOf(Mood.CALM to 2), moods.counts)
+        assertEquals(2, moods.markedCount)
+        assertEquals(2, moods.unmarkedCount)
+        assertEquals(2, review.recordedDayCount)
+        assertEquals(1, review.completedModelCount(outcomes))
+    }
 }

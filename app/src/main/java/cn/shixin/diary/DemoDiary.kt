@@ -62,11 +62,40 @@ internal fun List<Entry>.matchDemoDiaries(query: String): List<Entry> {
     return filter { it.title.contains(keyword, ignoreCase = true) || it.body.contains(keyword, ignoreCase = true) }
 }
 
+internal data class ReviewMoodSummary(val counts: Map<Mood, Int>, val unmarkedCount: Int) {
+    val markedCount: Int get() = counts.values.sum()
+}
+
 internal data class ReviewRecords(
     val entries: List<Entry>,
     val samplesAvailable: Boolean
 ) {
     val sampleCount: Int get() = entries.count(Entry::isSample)
+    val recordedDayCount: Int get() = entries.map(Entry::date).toSet().size
+
+    fun moodSummary(records: List<Entry> = entries): ReviewMoodSummary {
+        val moods = records.mapNotNull(Entry::mood)
+        return ReviewMoodSummary(moods.groupingBy { it }.eachCount(), records.size - moods.size)
+    }
+
+    fun completedModelCount(outcomes: Map<String, EmotionOverview>): Int = entries.count { entry ->
+        val outcome = outcomes[entry.id]
+        !entry.isSample && outcome?.inferenceStatus != null &&
+            outcome.contentVersion == entry.contentVersion && outcome.contentHash == entry.contentHash
+    }
+
+    fun polarityBuckets(
+        outcomes: Map<String, EmotionOverview>, records: List<Entry> = entries
+    ): Map<String, Int> = records.groupingBy { entry ->
+        if (entry.isSample) {
+            val label = EmotionLabel.fromCode(entry.demoEmotionCode)
+            when {
+                label != null -> EffectiveDiaryEmotion(InferenceStatus.PREDICTED, label).polarityTitle
+                entry.demoAnalysisTitle() == "无明显情绪" -> "无明显情绪"
+                else -> "未分析"
+            }
+        } else entry.effectiveDiaryEmotion(outcomes).polarityTitle
+    }.eachCount()
 
     fun emotionBuckets(outcomes: Map<String, EmotionOverview>, records: List<Entry> = entries): Map<String, Int> {
         val (samples, personal) = records.partition(Entry::isSample)

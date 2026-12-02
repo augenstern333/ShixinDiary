@@ -29,6 +29,11 @@ class EmotionStoreTest {
         verifyMigration(2)
     }
 
+    @Test
+    fun migrationKeepsV3ChatHistory() = runBlocking<Unit> {
+        verifyMigration(3)
+    }
+
     private suspend fun verifyMigration(version: Int) {
         val name = "migration-" + UUID.randomUUID()
         val context = instrumentation.targetContext
@@ -58,24 +63,37 @@ class EmotionStoreTest {
             execSQL("INSERT INTO tags VALUES ('g','tag',NULL,1)")
             execSQL("INSERT INTO diary_tags VALUES ('d','g')")
             execSQL("INSERT INTO media_assets (id,diary_id,draft_id,local_path,mime_type,width,height,sort_order,created_at) VALUES ('m','d',NULL,'image','image/png',1,2,0,1)")
-            if (version == 2) {
+            if (version >= 2) {
                 execSQL("INSERT INTO online_consents VALUES ('allow_emotion_analysis',1,3)")
                 execSQL("INSERT INTO emotion_results VALUES ('result','d',4,'hash','predicted','joy',0.8,'emotion_diary_v1','emotion_model_v1','emotion_diary_v1',5)")
             }
+            if (version == 3) {
+                execSQL("""
+                    INSERT INTO chat_turns (sessionId, requestId, message, createdAt, consentRevision, attempt,
+                                            state, reply, retryAt, persona)
+                    VALUES ('session','request','original chat',1,1,1,'SENT','original reply',0,'cat-v1')
+                """.trimIndent())
+            }
         }
         old.close()
-        val db = Room.databaseBuilder(context, DiaryDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+        val db = Room.databaseBuilder(context, DiaryDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
         try {
             val diary = db.dao().diary("d")!!
-            assertEquals(3, db.openHelper.writableDatabase.version)
+            assertEquals(4, db.openHelper.writableDatabase.version)
             assertEquals(4L, diary.row.contentVersion)
             assertEquals("hash", diary.row.contentHash)
             assertEquals("tag", diary.tags.single().name)
             assertEquals("image", diary.images.single().localPath)
             assertEquals("draft", db.dao().draft("x")!!.row.body)
-            assertTrue(db.chatDao().history().first().isEmpty())
+            val history = db.chatDao().history().first()
+            if (version == 3) {
+                assertEquals("original chat", history.single().message)
+                assertEquals("original reply", history.single().reply)
+                assertNull(history.single().diaryContextKey)
+            } else assertTrue(history.isEmpty())
+            assertNull(db.emotionDao().consent(EmotionConsentKind.PARTNER_DIARY.key))
             assertNull(db.emotionDao().consent(EmotionConsentKind.AGENT_CHAT.key))
-            if (version == 2) {
+            if (version >= 2) {
                 assertEquals("joy", db.emotionDao().history("d").first().single().primaryEmotion)
                 assertEquals(3L, db.emotionDao().consent(EmotionConsentKind.EMOTION.key)?.revision)
             } else assertTrue(db.emotionDao().consents().first().isEmpty())

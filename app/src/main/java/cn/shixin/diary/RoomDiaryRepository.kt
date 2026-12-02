@@ -159,7 +159,7 @@ internal class RoomDiaryRepository(
         @Synchronized fun get(context: Context): RoomDiaryRepository = instance ?: run {
             val app = context.applicationContext
             val db = Room.databaseBuilder(app, DiaryDatabase::class.java, "shixin-journal.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
             RoomDiaryRepository(db, DiaryImages(app.contentResolver, File(app.filesDir, IMAGE_DIRECTORY)))
                 .also { instance = it }
         }

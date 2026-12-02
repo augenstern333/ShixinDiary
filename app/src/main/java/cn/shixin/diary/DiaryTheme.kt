@@ -138,7 +138,9 @@ internal fun analysisColor(title: String): Color = when (EmotionLabel.entries.fi
     EmotionLabel.SURPRISE -> Color(0xFFFFF2C9)
     EmotionLabel.CONFUSION -> Color(0xFFE6DDF4)
     null -> when (title) {
-        "无法判断" -> Color(0xFFE1E8ED)
+        DiaryPolarity.POSITIVE.title -> Color(0xFFFFE6A6)
+        DiaryPolarity.NEGATIVE.title -> Color(0xFFDCE7F2)
+        "无法判断", "具体情绪不确定", "倾向不确定" -> Color(0xFFE1E8ED)
         "无明显情绪" -> Color(0xFFEDE4D9)
         else -> Color(0xFFEFE6DE)
     }
@@ -146,6 +148,8 @@ internal fun analysisColor(title: String): Color = when (EmotionLabel.entries.fi
 
 internal fun analysisSymbol(title: String): String =
     EmotionLabel.entries.firstOrNull { it.title == title }?.symbol ?: when (title) {
+        DiaryPolarity.POSITIVE.title -> DiaryPolarity.POSITIVE.symbol
+        DiaryPolarity.NEGATIVE.title -> DiaryPolarity.NEGATIVE.symbol
         "无明显情绪" -> "–"
         "无法判断" -> "…"
         "待重试" -> "↻"
