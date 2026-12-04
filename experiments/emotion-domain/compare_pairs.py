@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 
 from run import FIXED_THRESHOLDS, HERE, REPO, read_tsv, train_checkpoint, write_augmented_scenarios
 
@@ -41,7 +42,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", type=Path, required=True, help="Extracted emotion_diary_v1 release")
     parser.add_argument("--base", type=Path, required=True, help="Unmodified MacBERT base checkpoint")
-    parser.add_argument("--out", type=Path, required=True, help="New experiment output directory")
+    parser.add_argument("--out", type=Path, required=True, help="Experiment output directory")
+    parser.add_argument("--evaluate-existing", action="store_true",
+                        help="Evaluate completed checkpoints in --out without retraining")
     args = parser.parse_args()
     package, base, output = (path.resolve() for path in (args.package, args.base, args.out))
 
@@ -81,14 +84,23 @@ def main():
         additions["ordinary"].extend(((label, kind, positive), (NO_CLEAR, kind, ordinary_neutral)))
         additions["contrast"].extend(((label, kind, positive), (NO_CLEAR, kind, paired_neutral)))
 
-    output.mkdir(parents=True, exist_ok=False)
-    common = output / "common-scenarios.txt"
-    write_augmented_scenarios(source, common, common_additions, original_texts, heldout_texts, LABELS)
-    scenarios = {"common": common}
-    for name, rows in additions.items():
-        path = output / f"{name}-scenarios.txt"
-        write_augmented_scenarios(common, path, rows, original_texts.copy(), heldout_texts, LABELS)
-        scenarios[name] = path
+    output.mkdir(parents=True, exist_ok=args.evaluate_existing)
+    scenarios = {name: output / f"{name}-scenarios.txt" for name in ("common", *additions)}
+    with TemporaryDirectory() as staging:
+        common = Path(staging) / scenarios["common"].name
+        write_augmented_scenarios(source, common, common_additions, original_texts, heldout_texts, LABELS)
+        for name, rows in additions.items():
+            path = Path(staging) / scenarios[name].name
+            write_augmented_scenarios(common, path, rows, original_texts.copy(), heldout_texts, LABELS)
+        for name, path in scenarios.items():
+            generated = Path(staging) / path.name
+            if args.evaluate_existing:
+                if generated.read_bytes() != path.read_bytes():
+                    raise ValueError(f"The {name} training scenarios changed")
+                if not (output / name / "evaluation.json").is_file():
+                    raise ValueError(f"The {name} training run did not finish")
+            else:
+                path.write_bytes(generated.read_bytes())
 
     train_labels = {}
     for name, path in scenarios.items():
@@ -99,8 +111,9 @@ def main():
     if train_labels["ordinary"] != train_labels["contrast"]:
         raise ValueError("The two training arms require the same label counts")
 
-    for name, path in scenarios.items():
-        train_checkpoint(package, base, path, output / name)
+    if not args.evaluate_existing:
+        for name, path in scenarios.items():
+            train_checkpoint(package, base, path, output / name)
 
     torch.set_num_threads(4)
     labels = [*LABELS, UNCERTAIN]
