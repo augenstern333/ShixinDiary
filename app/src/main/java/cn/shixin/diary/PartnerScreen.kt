@@ -1,6 +1,13 @@
 package cn.shixin.diary
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -13,24 +20,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
@@ -41,103 +42,67 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import java.time.LocalDate
 
-private enum class PartnerTopic(val label: String, val prompt: String) {
-    MOOD("聊聊心情", "我想聊聊今天的心情。"),
-    PLAN("整理计划", "我想整理一下接下来的计划。"),
-    TIP("听听建议", "我有一件事想听听你的建议。")
-}
-
-private data class ConversationPreview(val title: String, val summary: String, val date: LocalDate, val sample: Boolean)
-
-private fun sampleConversations(today: LocalDate) = listOf(
-    ConversationPreview("关于学习的烦恼", "嗯，我明白了。你想从哪件最让你困扰的事聊起？", today.minusDays(1), true),
-    ConversationPreview("今天的心情", "听起来是个不错的日子。有什么值得记住的瞬间吗？", today.minusDays(2), true),
-    ConversationPreview("计划的小调整", "可以先选一件最容易开始的小事。你想从哪里开始？", today.minusDays(4), true)
+private val recentCatArt = listOf(
+    R.drawable.partner_cat_smile,
+    R.drawable.partner_cat_delighted,
+    R.drawable.partner_cat_thinking,
+    R.drawable.partner_cat_sleepy,
+    R.drawable.partner_cat_comforting
 )
 
 @Composable
 fun PartnerScreen(vm: DiaryViewModel) {
-    var all by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<ConversationPreview?>(null) }
     val chat by vm.chat.collectAsState()
-    val today = LocalDate.now()
-    val greeting = localCatGreeting(today, chat.any { it.state == "SENT" })
-    val conversations = if (chat.isEmpty()) sampleConversations(today) else chat.asReversed().map {
-        val summary = it.reply ?: if (it.state == "SENDING") "等待小猫回复" else "消息待重试"
-        ConversationPreview(it.message, summary, it.createdOn, false)
-    }
-    val openConversation: (ConversationPreview) -> Unit = {
-        all = false
-        if (it.sample) preview = it else vm.openChat()
-    }
-
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            StoryHeading("我的伙伴", Modifier.weight(1f))
+            StoryHeading("伙伴", Modifier.weight(1f))
             HeaderAction("设置", { Icon(Icons.Default.Settings, null, tint = Ink, modifier = Modifier.size(21.dp)) }) {
-                vm.open(Screen.SETTINGS)
+                vm.open(Screen.CONSENT)
             }
         }
 
-        PartnerCareCard(vm)
-        PartnerHero(greeting) { vm.chatFromCatGreeting(greeting) }
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("想聊点什么", style = MaterialTheme.typography.titleMedium, color = Ink)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                PartnerTopic.entries.forEach { topic ->
-                    PartnerTopicCard(topic, Modifier.weight(1f)) { vm.openChat(topic.prompt) }
-                }
-            }
-        }
-
-        PaperCard(innerPadding = PaddingValues(12.dp, 9.dp)) {
+        PartnerHero { vm.openChat() }
+        PaperCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle(if (chat.isEmpty()) "示例对话" else "最近对话", Modifier.weight(1f)) {
-                    Icon(Icons.Default.Face, null, tint = Accent, modifier = Modifier.size(21.dp))
-                }
-                if (conversations.size > 3) {
-                    TextButton(onClick = { all = true }) { Text("查看全部", fontSize = 12.sp) }
-                }
+                Text("最近的对话", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                if (chat.isNotEmpty()) TextButton(onClick = { vm.openChat() }) { Text("查看全部") }
             }
-            conversations.take(3).forEachIndexed { index, row ->
+            if (chat.isEmpty()) {
+                Caption("暂无对话", Modifier.padding(vertical = 10.dp))
+            }
+            chat.asReversed().take(recentCatArt.size).forEachIndexed { index, turn ->
                 if (index > 0) HorizontalDivider(color = Line)
-                ConversationRow(row) { openConversation(row) }
+                Row(
+                    Modifier.fillMaxWidth().clickable(role = Role.Button) { vm.openChat(turn.requestId) }
+                        .padding(vertical = 9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painterResource(recentCatArt[Math.floorMod(turn.sequence, recentCatArt.size.toLong()).toInt()]),
+                        contentDescription = null,
+                        modifier = Modifier.size(42.dp).background(PeachSoft, RoundedCornerShape(12.dp)).padding(2.dp)
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(turn.message, style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(turn.reply ?: if (turn.state == "FAILED") "消息待重试" else "等待回复",
+                            style = MaterialTheme.typography.bodySmall, color = Muted,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(turn.createdOn.format(shortDate), style = MaterialTheme.typography.labelSmall, color = Muted)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Accent, modifier = Modifier.size(16.dp))
+                }
             }
         }
-    }
-
-    if (all) {
-        AlertDialog(
-            onDismissRequest = { all = false },
-            title = { Text("对话记录") },
-            text = {
-                Column(Modifier.heightIn(max = 365.dp).verticalScroll(rememberScrollState())) {
-                    conversations.forEach { record -> ConversationRow(record) { openConversation(record) } }
-                }
-            },
-            confirmButton = { TextButton(onClick = { all = false }) { Text("关闭") } }
-        )
-    }
-    preview?.let { sample ->
-        AlertDialog(
-            onDismissRequest = { preview = null },
-            title = { Text(sample.title) },
-            text = { Text("示例对话\n\n${sample.summary}") },
-            confirmButton = { TextButton(onClick = { preview = null; vm.openChat() }) { Text("开始聊天") } },
-            dismissButton = { TextButton(onClick = { preview = null }) { Text("关闭") } }
-        )
     }
 }
 
@@ -149,7 +114,7 @@ private fun HeaderAction(label: String, icon: @Composable () -> Unit, onClick: (
 }
 
 @Composable
-private fun PartnerHero(greeting: String, onTalk: () -> Unit) {
+private fun PartnerHero(onTalk: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp))
             .background(Brush.verticalGradient(listOf(Color(0xFFFFEBDA), Color(0xFFFFDDC2))))
@@ -157,127 +122,54 @@ private fun PartnerHero(greeting: String, onTalk: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CatScene(Modifier.weight(.45f).aspectRatio(160f / 145f))
-        val bubbleShape = RoundedCornerShape(topStart = 21.dp, topEnd = 21.dp, bottomEnd = 21.dp, bottomStart = 5.dp)
-        Surface(
-            modifier = Modifier.weight(.55f).clip(bubbleShape)
-                .clickable(role = Role.Button, onClickLabel = "进入小猫聊天", onClick = onTalk),
-            color = Paper, shape = bubbleShape,
-            border = androidx.compose.foundation.BorderStroke(1.dp, Line)
-        ) {
-            Row(
-                Modifier.padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(greeting, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = Ink)
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Accent, modifier = Modifier.size(16.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun CatScene(modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier) {
-        Canvas(Modifier.fillMaxSize()) {
-            scale(size.width / 160f, size.height / 145f, pivot = Offset.Zero) {
-                val cream = Color(0xFFFFF0D6)
-                val line = Color(0xFF925B3D)
-                val outline = Stroke(1.7f, cap = StrokeCap.Round)
-                drawRoundRect(Color(0xFFFFD1AA), Offset(112f, 101f), Size(31f, 9f), CornerRadius(2f))
-                drawRoundRect(Color(0xFFF4BD98), Offset(115f, 110f), Size(31f, 10f), CornerRadius(2f))
-                drawRoundRect(Color(0xFFFFE6BC), Offset(109f, 120f), Size(35f, 9f), CornerRadius(2f))
-                drawOval(Color(0xFFF4AB86), Offset(9f, 113f), Size(114f, 23f))
-                drawOval(Color(0xFFFFD7B7), Offset(12f, 112f), Size(108f, 19f))
-                drawLine(Paper, Offset(24f, 120f), Offset(109f, 120f), 1.3f)
-                drawLine(Paper, Offset(46f, 114f), Offset(42f, 130f), 1f)
-                drawLine(Paper, Offset(76f, 113f), Offset(72f, 130f), 1f)
-                val tail = Path().apply {
-                    moveTo(57f, 111f); cubicTo(22f, 120f, 15f, 104f, 21f, 87f)
-                    cubicTo(27f, 71f, 48f, 78f, 39f, 89f); cubicTo(35f, 96f, 34f, 105f, 57f, 105f)
-                    close()
-                }
-                drawPath(tail, Color(0xFFFAC29A)); drawPath(tail,line,style=outline)
-                val body = Path().apply {
-                    moveTo(57f, 52f); cubicTo(39f, 76f, 36f, 113f, 55f, 118f)
-                    cubicTo(65f, 120f, 108f, 122f, 112f, 114f)
-                    cubicTo(123f, 101f, 108f, 64f, 95f, 52f); close()
-                }
-                drawPath(body, cream); drawPath(body,line,style=outline)
-                drawOval(Color(0xFFF9CAAA), Offset(81f, 82f), Size(22f, 17f))
-                for (left in listOf(56f, 80f)) {
-                    drawOval(cream, Offset(left, 107f), Size(17f, 12f))
-                    drawOval(line, Offset(left, 107f), Size(17f, 12f), style = outline)
-                }
-                val bow = Path().apply {
-                    moveTo(75f, 70f); quadraticTo(58f, 59f, 59f, 74f)
-                    quadraticTo(57f, 87f, 75f, 77f); quadraticTo(90f, 88f, 89f, 74f)
-                    quadraticTo(89f, 58f, 75f, 70f); close()
-                }
-                drawPath(bow, Color(0xFFF0A77D)); drawPath(bow,line,style=outline)
-                drawCircle(Color(0xFFF6BD57), 5f, Offset(75f,76f))
-                drawCircle(line, 5f, Offset(75f,76f), style = outline)
-                drawLine(Color(0xFFE49F56), Offset(123f, 17f), Offset(128f, 9f), 3f, StrokeCap.Round)
-                drawLine(Color(0xFFE49F56), Offset(130f, 24f), Offset(142f, 20f), 3f, StrokeCap.Round)
-            }
-        }
-        CatPortrait(
-            modifier = Modifier.offset(x = maxWidth * .18f, y = maxHeight * .035f)
-                .size(maxWidth * .59f, maxHeight * .45f),
-            showPaws = false
+        PartnerCatArt(Modifier.weight(.45f).aspectRatio(1f))
+        val bubbleShape = RoundedCornerShape(21.dp)
+        val glassPink = Color(0xFFFFD0E2).copy(alpha = .72f)
+        val glassEdge = Color.White.copy(alpha = .85f)
+        val sweep = rememberInfiniteTransition(label = "chat bubble glass").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(4300, easing = LinearEasing)),
+            label = "moving highlight"
         )
-    }
-}
-
-@Composable
-private fun PartnerTopicCard(topic: PartnerTopic, modifier: Modifier, onClick: () -> Unit) {
-    val pastel = when (topic) {
-        PartnerTopic.MOOD -> Color(0xFFE6EDD3)
-        PartnerTopic.PLAN -> Color(0xFFFFE6BC)
-        PartnerTopic.TIP -> Color(0xFFEBE2F4)
-    }
-    val tint = when (topic) {
-        PartnerTopic.MOOD -> Color(0xFF687E43)
-        PartnerTopic.PLAN -> Color(0xFFA86C1C)
-        PartnerTopic.TIP -> Color(0xFF86668B)
-    }
-    val shape = RoundedCornerShape(15.dp)
-    Surface(modifier.clip(shape).clickable(role = Role.Button, onClick = onClick),
-        color = Paper, shape = shape, border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
-        Column(Modifier.padding(horizontal = 4.dp, vertical = 9.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(color = pastel, shape = CircleShape) {
-                Box(Modifier.size(36.dp, 29.dp), contentAlignment = Alignment.Center) {
-                    when (topic) {
-                        PartnerTopic.MOOD -> Icon(Icons.Default.FavoriteBorder, null, tint = tint, modifier = Modifier.size(17.dp))
-                        PartnerTopic.PLAN -> Icon(Icons.Default.DateRange, null, tint = tint, modifier = Modifier.size(17.dp))
-                        PartnerTopic.TIP -> Text("✧", color = tint, fontSize = 18.sp)
-                    }
+        Box(
+            Modifier.weight(.55f).clickable(role = Role.Button, onClickLabel = "进入小猫聊天", onClick = onTalk)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(start = 9.dp),
+                color = glassPink, shape = bubbleShape,
+                border = androidx.compose.foundation.BorderStroke(1.dp, glassEdge)
+            ) {
+                Box(
+                    Modifier.heightIn(min = 48.dp).drawBehind {
+                        drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = .55f), Color.Transparent)))
+                        val x = size.width * (sweep.value * 1.6f - .3f)
+                        drawRect(Brush.linearGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = .48f), Color.Transparent),
+                            start = Offset(x - size.width * .18f, 0f),
+                            end = Offset(x + size.width * .18f, size.height)
+                        ))
+                    }.padding(horizontal = 12.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center) {
+                    Text("和我聊天吧", style = MaterialTheme.typography.titleMedium, color = Ink)
                 }
             }
-            Text(topic.label, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Canvas(Modifier.align(Alignment.CenterStart).size(11.dp, 15.dp)) {
+                val tail = Path().apply {
+                    moveTo(size.width, 0f)
+                    quadraticTo(size.width * .65f, size.height * .45f, 0f, size.height * .65f)
+                    quadraticTo(size.width * .49f, size.height, size.width, size.height)
+                }
+                drawPath(tail, glassPink)
+                drawPath(tail, glassEdge, style = Stroke(1.dp.toPx()))
+            }
         }
     }
 }
 
 @Composable
-private fun ConversationRow(row: ConversationPreview, onOpen: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).padding(vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(PeachSoft),
-            contentAlignment = Alignment.Center) {
-            CatPortrait(Modifier.size(37.dp, 25.dp))
-        }
-        Column(Modifier.weight(1f).padding(start = 9.dp, end = 5.dp)) {
-            Text(row.title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(row.summary, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Text(row.date.format(shortDate), color = Muted, fontSize = 11.sp)
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted, modifier = Modifier.size(15.dp))
-    }
+internal fun PartnerCatArt(modifier: Modifier = Modifier) {
+    Image(painterResource(R.drawable.partner_cat_watercolor), contentDescription = null, modifier = modifier)
 }
 
 @Composable
@@ -325,11 +217,15 @@ fun PartnerComposer(vm: DiaryViewModel, modifier: Modifier = Modifier, onSend: (
             )
             Spacer(Modifier.width(6.dp))
             FilledIconButton(
-                onClick = submit, enabled = canSend,
+                onClick = { if (vm.chatSending) vm.stopChat() else submit() }, enabled = canSend || vm.chatSending,
                 modifier = Modifier.size(44.dp),
                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = Peach, contentColor = Ink,
                     disabledContainerColor = PeachSoft, disabledContentColor = Muted)
-            ) { Icon(Icons.AutoMirrored.Filled.Send, "发送", modifier = Modifier.size(20.dp)) }
+            ) {
+                if (vm.chatSending) Box(Modifier.size(13.dp).background(Ink, RoundedCornerShape(2.dp))
+                    .semantics { contentDescription = "停止生成" })
+                else Icon(Icons.AutoMirrored.Filled.Send, "发送", modifier = Modifier.size(20.dp))
+            }
         }
     }
 }

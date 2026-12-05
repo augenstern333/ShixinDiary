@@ -255,9 +255,17 @@ def make_server(host, port, api):
 
         def do_POST(self):
             try:
-                if self.path != PATH:
+                if self.path not in (PATH, "/api/v1/analysis/connection"):
                     raise ApiError(404, "NOT_FOUND")
+                if self.path == "/api/v1/analysis/connection" and api.session_clock() >= api.expires_at:
+                    raise ApiError(401, "SESSION_EXPIRED")
                 api.authenticate(self.headers.get("Authorization", ""))
+                if self.path == "/api/v1/analysis/connection":
+                    self.close_connection = True
+                    service = api.health() if api.health else None
+                    if not isinstance(service, dict) or service.get("model_version") != MODEL_ID:
+                        raise ApiError(503, "MODEL_UNAVAILABLE")
+                    return self.reply(200, {"status": "ok", "emotion_model": MODEL_ID})
                 if self.headers.get_content_type() != "application/json":
                     raise ApiError(415, "UNSUPPORTED_CONTENT_TYPE")
                 try:
@@ -265,6 +273,10 @@ def make_server(host, port, api):
                 except ValueError:
                     raise ApiError(400, "INVALID_REQUEST") from None
                 if length > MAX_REQUEST:
+                    # Drain modest oversized requests so Windows can deliver the 413
+                    # instead of resetting a socket with unread request data.
+                    if length <= 1024 * 1024:
+                        self.rfile.read(length)
                     raise ApiError(413, "BODY_TOO_LARGE")
                 if length <= 0:
                     raise ApiError(400, "INVALID_REQUEST")

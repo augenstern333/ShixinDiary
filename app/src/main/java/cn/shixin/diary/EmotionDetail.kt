@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-private fun Entry.currentEmotion(outcomes: Map<String, EmotionOverview>) =
+internal fun Entry.currentEmotion(outcomes: Map<String, EmotionOverview>) =
     outcomes[id]?.takeIf { it.contentVersion == contentVersion && it.contentHash == contentHash }
 
 internal fun Entry.effectiveDiaryEmotion(outcomes: Map<String, EmotionOverview>): EffectiveDiaryEmotion =
@@ -90,7 +90,7 @@ internal fun EmotionDetail(vm: DiaryViewModel, entry: Entry, modifier: Modifier 
     val badge = if (outcome.badgeTitle == "未分析" && taskState == "RUNNING") "正在分析" else outcome.badgeTitle
     val connected = vm.serviceConfigured && vm.sessionConfigured && canReachLocalEmotionService(LocalContext.current)
     val error = current?.error
-    val credentialFailure = failed && (error == "AUTH_REQUIRED" || error == "LOCAL_NETWORK_PERMISSION")
+    val credentialFailure = failed && error in setOf("AUTH_REQUIRED", "CREDENTIAL_MISSING", "SESSION_EXPIRED", "LOCAL_NETWORK_PERMISSION")
     val bodyTooLarge = failed && error == "BODY_TOO_LARGE"
     var choosing by remember(entry.id) { mutableStateOf(false) }
     var showHistory by remember(entry.id) { mutableStateOf(false) }
@@ -164,7 +164,12 @@ internal fun EmotionDetail(vm: DiaryViewModel, entry: Entry, modifier: Modifier 
             taskState == "RUNNING" && badge != "正在分析" -> "正在分析"
             taskState == "PENDING" -> if (error == null) "等待分析" else "等待重试"
             failed -> when (error) {
-                "AUTH_REQUIRED" -> "连接凭据失效"
+                "AUTH_REQUIRED" -> "连接凭据无效或已过期"
+                "CREDENTIAL_MISSING" -> "尚未填写情绪分析凭据"
+                "SESSION_EXPIRED" -> "连接凭据已过期"
+                "NETWORK_ERROR" -> "无法连接分析服务"
+                "TIMEOUT" -> "分析请求超时"
+                "SERVICE_UNAVAILABLE" -> "分析服务暂不可用"
                 "LOCAL_NETWORK_PERMISSION" -> "需要允许访问本机服务"
                 "BODY_TOO_LARGE" -> "正文超过分析服务长度限制"
                 "INVALID_RESPONSE" -> "服务返回了无法识别的结果"

@@ -16,6 +16,19 @@ internal data class ImageMetadata(val file: String, val mimeType: String, val wi
 internal const val IMAGE_DIRECTORY = "diary-images"
 
 internal class DiaryImages(private val resolver: ContentResolver, private val directory: File) {
+    fun backupFile(name: String): File {
+        require(storedImageName.matches(name))
+        return File(directory, name)
+    }
+
+    suspend fun restore(file: File, name: String) = withContext(Dispatchers.IO) {
+        require(storedImageName.matches(name))
+        describe(file)
+        if (!directory.exists() && !directory.mkdirs()) throw IOException("Cannot create image directory")
+        val target = backupFile(name)
+        if (!target.exists()) file.copyTo(target)
+    }
+
     suspend fun copy(uri: Uri): ImageMetadata = withContext(Dispatchers.IO) {
         if (!directory.exists() && !directory.mkdirs()) throw IOException("Cannot create image directory")
         val staging = File(directory, UUID.randomUUID().toString() + ".tmp")

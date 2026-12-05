@@ -113,7 +113,7 @@ class ChatApi:
         if self.clock() >= self.expires or not hmac.compare_digest(supplied, self.digest):
             raise ApiError(401, "UNAUTHORIZED")
 
-    def chat(self, data):
+    def chat(self, data, on_delta=None):
         request_id, session_id, message, context, has_diaries = chat_input(data, self.window, self.budget)
         key = (session_id, request_id)
         fingerprint = hashlib.sha256(bytes([has_diaries]) + message.encode()).digest()
@@ -140,7 +140,10 @@ class ChatApi:
             )
             messages = [{"role": "system", "content": self.persona + "\n" + diary_instruction}, *context,
                         {"role": "user", "content": message}]
-            reply, model_id = self.provider(messages)
+            if on_delta is not None and hasattr(self.provider, "stream"):
+                reply, model_id = self.provider.stream(messages, on_delta)
+            else:
+                reply, model_id = self.provider(messages)
             if (not isinstance(reply, str) or not reply.strip() or len(reply.encode()) > MAX_REPLY
                     or not isinstance(model_id, str) or not model_id.strip() or len(model_id) > 120):
                 raise ApiError(502, "INVALID_RESPONSE")
@@ -174,9 +177,92 @@ class DeepSeek:
         self.max_tokens = max_tokens
         self.opener = build_opener(ProxyHandler({}), NoRedirect())
 
+    @staticmethod
+    def provider_error(error):
+        codes = {401: "PROVIDER_AUTH_REQUIRED", 402: "BALANCE_INSUFFICIENT",
+                 403: "PROVIDER_FORBIDDEN", 404: "MODEL_UNAVAILABLE", 503: "SERVICE_UNAVAILABLE"}
+        if error.code == 429:
+            delay = error.headers.get("Retry-After", "")
+            return ApiError(429, "RATE_LIMITED", min(3600, max(1, int(delay))) if delay.isdecimal() and len(delay) <= 4 else 30)
+        return ApiError(504 if error.code == 504 else 503, codes.get(error.code, "TIMEOUT" if error.code == 504 else "PROVIDER_ERROR"))
+
+    def validate(self):
+        if not self.key:
+            raise ApiError(503, "PROVIDER_AUTH_REQUIRED")
+        request = Request(self.url.removesuffix("/chat/completions") + "/models",
+                          headers={"Authorization": "Bearer " + self.key})
+        try:
+            with self.opener.open(request, timeout=min(self.timeout, 12)) as response:
+                result = json.loads(response.read(128 * 1024 + 1))
+            if not any(item.get("id") == self.model_id for item in result["data"]):
+                raise ApiError(503, "MODEL_UNAVAILABLE")
+        except HTTPError as error:
+            raise self.provider_error(error) from None
+        except (OSError, URLError, ValueError, KeyError, TypeError, AttributeError):
+            raise ApiError(503, "SERVICE_UNAVAILABLE") from None
+
+    def stream(self, messages, on_delta):
+        if not self.key:
+            raise ApiError(503, "PROVIDER_AUTH_REQUIRED")
+        body = dict(model=self.model_id, messages=messages, stream=True,
+                    max_tokens=self.max_tokens, thinking={"type": "disabled"})
+        request = Request(self.url, data=encode(body), headers={
+            "Content-Type": "application/json", "Authorization": "Bearer " + self.key})
+        chunks, model, finished, received_done, total = [], None, False, False, 0
+        try:
+            with self.opener.open(request, timeout=self.timeout) as response:
+                while True:
+                    line = response.readline(64 * 1024 + 1)
+                    if not line:
+                        break
+                    if len(line) > 64 * 1024:
+                        raise ApiError(502, "INVALID_RESPONSE")
+                    if not line.startswith(b"data:"):
+                        continue
+                    raw = line[5:].strip()
+                    if raw == b"[DONE]":
+                        received_done = True
+                        break
+                    part = json.loads(raw)
+                    model = part.get("model", model)
+                    choices = part.get("choices", [])
+                    if not choices:
+                        continue
+                    choice = choices[0]
+                    reason = choice.get("finish_reason")
+                    if reason == "content_filter":
+                        raise ApiError(422, "CONTENT_FILTERED")
+                    if reason is not None:
+                        if reason not in ("stop", "length"):
+                            raise ApiError(502, "PROVIDER_ERROR")
+                        finished = True
+                    delta = choice.get("delta", {}).get("content")
+                    if delta:
+                        if not isinstance(delta, str):
+                            raise ApiError(502, "INVALID_RESPONSE")
+                        total += len(delta.encode())
+                        if total > MAX_REPLY:
+                            raise ApiError(502, "INVALID_RESPONSE")
+                        chunks.append(delta)
+                        on_delta(delta)
+            if not finished or not received_done:
+                raise ApiError(502, "STREAM_INTERRUPTED")
+            return "".join(chunks), model
+        except HTTPError as error:
+            raise self.provider_error(error) from None
+        except TimeoutError:
+            raise ApiError(504, "TIMEOUT") from None
+        except (URLError, OSError) as error:
+            # A disconnected App must stop consuming the provider stream.
+            if isinstance(error, (BrokenPipeError, ConnectionResetError)):
+                raise
+            raise ApiError(502, "SERVICE_UNAVAILABLE") from None
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise ApiError(502, "INVALID_RESPONSE") from None
+
     def __call__(self, messages):
         if not self.key:
-            raise ApiError(503, "MODEL_UNAVAILABLE")
+            raise ApiError(503, "PROVIDER_AUTH_REQUIRED")
         body = dict(model=self.model_id, messages=messages, stream=False,
                     max_tokens=self.max_tokens, thinking={"type": "disabled"})
         req = Request(self.url, data=encode(body), headers={
@@ -195,14 +281,7 @@ class DeepSeek:
                 raise ApiError(502, "PROVIDER_ERROR")
             return choice["message"]["content"], result["model"]
         except HTTPError as error:
-            if error.code == 429:
-                delay = error.headers.get("Retry-After", "")
-                raise ApiError(429, "RATE_LIMITED", min(3600, max(1, int(delay))) if delay.isdecimal() and len(delay) <= 4 else 30) from None
-            if error.code in (401, 402, 403, 404, 503):
-                raise ApiError(503, "MODEL_UNAVAILABLE") from None
-            if error.code == 504:
-                raise ApiError(504, "TIMEOUT") from None
-            raise ApiError(502, "PROVIDER_ERROR") from None
+            raise self.provider_error(error) from None
         except TimeoutError:
             raise ApiError(504, "TIMEOUT") from None
         except URLError as error:
@@ -241,10 +320,17 @@ def make_chat_server(port, api):
 
         def do_POST(self):
             request_id = None
+            streaming = False
             try:
-                if self.path != CHAT_PATH:
+                if self.path not in (CHAT_PATH, "/api/v1/agent/connection"):
                     raise ApiError(404, "NOT_FOUND")
+                if self.path == "/api/v1/agent/connection" and api.clock() >= api.expires:
+                    raise ApiError(401, "SESSION_EXPIRED")
                 api.authenticate(self.headers.get("Authorization", ""))
+                if self.path == "/api/v1/agent/connection":
+                    api.provider.validate()
+                    self.close_connection = True
+                    return self.reply(200, {"status": "ok", "model_id": api.provider.model_id})
                 if self.headers.get_content_type() != "application/json":
                     raise ApiError(415, "VALIDATION_ERROR")
                 try:
@@ -257,10 +343,31 @@ def make_chat_server(port, api):
                     request_id = canonical_uuid(data.get("request_id"))
                 except (ValueError, AttributeError):
                     raise ApiError(400, "VALIDATION_ERROR") from None
-                result = api.chat(data)
-                self.reply(200, result)
+                if self.headers.get("Accept") == "text/event-stream":
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.close_connection = True
+                    streaming = True
+                    def emit(value):
+                        self.wfile.write(b"data: " + encode(value) + b"\n\n")
+                        self.wfile.flush()
+                    result = api.chat(data, lambda delta: emit({"type": "delta", "request_id": request_id, "text": delta}))
+                    emit({"type": "complete", **result})
+                else:
+                    result = api.chat(data)
+                    self.reply(200, result)
             except ApiError as error:
-                self.reply(error.status, {"request_id": request_id, "error_code": error.code}, error.retry_after)
+                if streaming:
+                    try:
+                        emit({"type": "error", "request_id": request_id, "error_code": error.code,
+                              "retry_after": error.retry_after or 0})
+                    except (BrokenPipeError, ConnectionResetError):
+                        pass
+                else:
+                    self.reply(error.status, {"request_id": request_id, "error_code": error.code}, error.retry_after)
             except (TimeoutError, BrokenPipeError, ConnectionResetError):
                 pass
 

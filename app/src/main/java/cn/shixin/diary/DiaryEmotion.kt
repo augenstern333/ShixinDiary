@@ -78,7 +78,9 @@ private object EmotionSelfReport {
     private val labels = EmotionLabel.entries.associateBy(EmotionLabel::title) + mapOf(
         "开心" to EmotionLabel.JOY, "高兴" to EmotionLabel.JOY,
         "难过" to EmotionLabel.SADNESS, "伤心" to EmotionLabel.SADNESS, "生气" to EmotionLabel.ANGER,
-        "困惑" to EmotionLabel.CONFUSION, "迷茫" to EmotionLabel.CONFUSION
+        "困惑" to EmotionLabel.CONFUSION, "迷茫" to EmotionLabel.CONFUSION,
+        "想睡觉" to EmotionLabel.FATIGUE, "想睡" to EmotionLabel.FATIGUE,
+        "困" to EmotionLabel.FATIGUE, "累" to EmotionLabel.FATIGUE, "疲惫" to EmotionLabel.FATIGUE
     )
     private val word = labels.keys.joinToString("|", prefix = "(", postfix = ")", transform = Regex::escape)
     private const val now = "(?:今天|现在|此刻|这会儿)"

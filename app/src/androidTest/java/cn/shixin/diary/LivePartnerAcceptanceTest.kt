@@ -24,6 +24,8 @@ class LivePartnerAcceptanceTest {
         val token = requireNotNull(EmotionSession(context, EmotionConsentKind.AGENT_CHAT).token()) {
             "No linked chat service credential on the emulator"
         }
+        val connection = ServiceConnection.check(BuildConfig.CHAT_API_URL, token, true)
+        assertTrue(connection, connection.startsWith("已连接"))
         val db = Room.inMemoryDatabaseBuilder(context, DiaryDatabase::class.java).build()
         try {
             val store = ChatStore(db)
@@ -34,10 +36,13 @@ class LivePartnerAcceptanceTest {
                 val turn = requireNotNull(store.start(text))
                 val diaryContext = store.diaryContext(turn)
                 assertEquals(expectedDiaryContext, diaryContext != null)
-                val reply = requireNotNull(client.send(turn, store.recent(turn, diaryContext), token, diaryContext) { send ->
+                var receivedDelta = false
+                val reply = requireNotNull(client.send(turn, store.recent(turn, diaryContext), token, diaryContext,
+                    onPartial = { receivedDelta = true }) { send ->
                     if (diaryContext == null) store.sendIfAllowed(turn, send)
                     else store.sendWithDiaryIfAllowed(turn, diaryContext, send)
                 })
+                assertTrue("Expected real streamed reply deltas", receivedDelta)
                 assertTrue("Expected a reply from a real DeepSeek model", reply.modelId.contains("deepseek", ignoreCase = true))
                 assertTrue(store.complete(turn, reply, diaryContext))
                 return reply.text

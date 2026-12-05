@@ -19,12 +19,12 @@ internal fun careTopic(signals: List<PartnerMoodSignal>): EmotionLabel? {
 }
 
 internal fun localCatGreeting(day: LocalDate, hasChatted: Boolean): String {
-    if (hasChatted) return "又见面啦。想接着上次聊，还是说点新的？"
+    if (hasChatted) return "继续聊聊？"
     val lines = listOf(
-        "本猫把窗边晒暖啦，要不要来坐会儿？",
-        "喵，今天又有点想知道人类都在忙什么。",
-        "打了个盹，醒来刚好碰见你。",
-        "本猫刚把自己团成一个球，效果还不错。"
+        "来坐会儿？",
+        "喵，我在听。",
+        "想聊什么？",
+        "本猫陪你。"
     )
     return lines[Math.floorMod(day.toEpochDay(), lines.size.toLong()).toInt()]
 }

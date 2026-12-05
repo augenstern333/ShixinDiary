@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -25,7 +26,16 @@ fun ChatScreen(vm: DiaryViewModel) {
     val chatState = rememberLazyListState()
     val greeting = vm.chatGreetingIntro
     val latestTurn = chat.lastOrNull()
-    var followLatest by remember { mutableStateOf(true) }
+    val jumpTarget = vm.chatJumpTarget
+    var followLatest by remember(jumpTarget) { mutableStateOf(jumpTarget == null) }
+    var didJump by remember(jumpTarget) { mutableStateOf(false) }
+    val targetIndex = chat.indexOfLast { it.requestId == jumpTarget }
+    LaunchedEffect(jumpTarget, targetIndex) {
+        if (targetIndex >= 0 && !didJump) {
+            chatState.scrollToItem(chat.lastIndex - targetIndex + if (greeting == null) 0 else 1)
+            didJump = true
+        }
+    }
 
     LaunchedEffect(chatState) {
         snapshotFlow {
@@ -51,7 +61,9 @@ fun ChatScreen(vm: DiaryViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ChatBubble(turn.message, own = true)
                     when (turn.state) {
-                        "SENDING" -> Row(
+                        "SENDING" -> if (vm.streamingRequestId == turn.requestId && vm.streamingReply.isNotEmpty()) {
+                            ChatBubble(vm.streamingReply, own = false)
+                        } else Row(
                             Modifier.padding(start = 4.dp, top = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -59,10 +71,11 @@ fun ChatScreen(vm: DiaryViewModel) {
                             CircularProgressIndicator(Modifier.size(12.dp), color = Accent, strokeWidth = 2.dp)
                             Caption("小猫正在思考…")
                         }
-                        "FAILED" -> ChatFailureMessage(
-                            turn, vm.chatSending, onSettings = { vm.open(Screen.CONSENT) },
-                            onRetry = { vm.retryChat(turn.requestId) }
-                        )
+                        "FAILED" -> {
+                            turn.reply?.let { ChatBubble(it, own = false); Caption("回复未完成") }
+                            ChatFailureMessage(turn, vm.chatSending, onSettings = { vm.open(Screen.CONSENT) },
+                                onRetry = { vm.retryChat(turn.requestId) })
+                        }
                         else -> turn.reply?.let { ChatBubble(it, own = false) }
                     }
                 }
@@ -81,7 +94,8 @@ fun ChatScreen(vm: DiaryViewModel) {
 @Composable
 private fun ChatFailureMessage(turn: ChatTurn, sending: Boolean, onSettings: () -> Unit, onRetry: () -> Unit) {
     val settingsLabel = when (turn.error) {
-        "UNAUTHORIZED", "LOCAL_NETWORK_PERMISSION" -> "连接设置"
+        "UNAUTHORIZED", "CREDENTIAL_MISSING", "SESSION_EXPIRED", "LOCAL_NETWORK_PERMISSION",
+        "PROVIDER_AUTH_REQUIRED", "BALANCE_INSUFFICIENT", "PROVIDER_FORBIDDEN" -> "连接设置"
         "CONSENT_REQUIRED" -> "去授权"
         else -> null
     }
@@ -100,6 +114,14 @@ private fun chatErrorText(code: String?) = when (code) {
     "RATE_LIMITED" -> "发送过于频繁，请稍后再试。"
     "MODEL_UNAVAILABLE" -> "伙伴服务暂不可用，消息已保留。"
     "UNAUTHORIZED" -> "聊天凭据未通过验证，请检查连接设置。"
+    "CREDENTIAL_MISSING" -> "尚未保存聊天凭据，请在设置中填写。"
+    "SESSION_EXPIRED" -> "聊天凭据已过期，请更换凭据。"
+    "PROVIDER_AUTH_REQUIRED" -> "后端的 DeepSeek Key 无效，请更新服务配置。"
+    "BALANCE_INSUFFICIENT" -> "DeepSeek 账户余额不足，消息已保留。"
+    "PROVIDER_FORBIDDEN" -> "DeepSeek 拒绝访问，请检查账户权限。"
+    "SERVICE_UNAVAILABLE" -> "聊天服务暂不可用，请稍后重试。"
+    "STREAM_INTERRUPTED" -> "回复连接已中断，可以重试。"
+    "STOPPED" -> "已停止生成，可以重试这条消息。"
     "LOCAL_NETWORK_PERMISSION" -> "先允许访问本机服务，再重试。"
     "CONSENT_REQUIRED" -> "聊天授权已关闭，消息已保留。"
     "DIARY_CONTEXT_CHANGED" -> "近期日记或授权已更新，可以重试这条消息。"
@@ -116,30 +138,18 @@ private fun ChatBubble(text: String, own: Boolean) {
             topStart = 17.dp, topEnd = 17.dp,
             bottomStart = if (own) 17.dp else 5.dp, bottomEnd = if (own) 5.dp else 17.dp
         )
-        Surface(
-            modifier = Modifier.widthIn(max = maxWidth * .86f),
-            shape = shape, color = if (own) PeachSoft else Paper,
-            border = androidx.compose.foundation.BorderStroke(1.dp, Line)
-        ) {
-            Text(text, Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-                style = MaterialTheme.typography.bodyLarge.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph))
-        }
-    }
-}
-
-@Composable
-fun SettingsScreen(vm: DiaryViewModel) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PaperCard(Modifier.clickable(role = Role.Button) { vm.open(Screen.CONSENT) }) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("AI 与隐私", style = MaterialTheme.typography.titleMedium)
-                    Caption("管理日记情绪分析与伙伴聊天授权")
-                }
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+        val bubbleWidth = maxWidth * .86f
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
+            if (!own) PartnerCatArt(Modifier.size(32.dp))
+            Surface(
+                modifier = Modifier.widthIn(max = if (own) bubbleWidth else bubbleWidth - 38.dp),
+                shape = shape, color = if (own) PeachSoft else Paper,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+            ) {
+                Text(text, Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.bodyLarge.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph))
             }
         }
-        Caption("拾心 · 日记和草稿保存在本机。")
     }
 }
 
@@ -153,16 +163,22 @@ fun ConsentScreen(vm: DiaryViewModel) {
     val permissions by vm.consentState.collectAsState()
     var confirming by remember { mutableStateOf<OnlineFeature?>(null) }
     var editingSession by remember { mutableStateOf<OnlineFeature?>(null) }
+    var showConnections by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Caption("你可以随时调整各项授权。")
-        OnlineFeature.entries.forEach { feature ->
-            PaperCard {
+        BackupCard(vm)
+        PaperCard {
+            Text("AI 功能", style = MaterialTheme.typography.titleMedium)
+            OnlineFeature.entries.forEachIndexed { index, feature ->
+                if (index > 0) HorizontalDivider(color = Line)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(feature.title, style = MaterialTheme.typography.titleMedium)
-                        Caption(feature.description)
-                        if (feature == OnlineFeature.EMOTION) Caption(vm.serviceLocation)
+                        Text(when (feature) {
+                            OnlineFeature.EMOTION -> "日记分析"
+                            OnlineFeature.CHAT -> "伙伴聊天"
+                            OnlineFeature.PARTNER_DIARY -> "关联日记"
+                            OnlineFeature.PARTNER_CARE -> "主动关心"
+                        }, style = MaterialTheme.typography.bodyLarge)
                     }
                     Switch(
                         checked = permissions.any { it.purpose == feature.purpose.key && it.granted },
@@ -174,14 +190,19 @@ fun ConsentScreen(vm: DiaryViewModel) {
             }
         }
         PaperCard {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("服务连接", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = { showConnections = !showConnections }) { Text(if (showConnections) "收起" else "管理") }
+            }
+        }
+        if (showConnections) {
+        PaperCard {
             Text("情绪分析服务", style = MaterialTheme.typography.titleMedium)
-            Caption(when {
-                !vm.serviceConfigured -> "这个安装包尚未配置项目服务。"
-                vm.sessionConfigured -> "已保存连接凭据，凭据过期后可更换。"
-                else -> "需要项目提供的限期连接凭据。"
-            })
+            Caption(vm.emotionConnection)
+            TextButton(enabled = !vm.checkingEmotion, onClick = { vm.checkConnection(false) }) {
+                Text(if (vm.checkingEmotion) "正在检测…" else "检测情绪连接")
+            }
             if (vm.serviceConfigured && !localNetworkAllowed) {
-                Caption("Android 需要本地网络权限才能连接模拟器宿主机。")
                 TextButton(onClick = { localNetworkRequest.launch(LOCAL_EMOTION_PERMISSION) }) {
                     Text("允许访问本机服务")
                 }
@@ -195,14 +216,12 @@ fun ConsentScreen(vm: DiaryViewModel) {
         }
         PaperCard {
             Text("伙伴聊天服务", style = MaterialTheme.typography.titleMedium)
-            Caption(when {
-                !vm.chatServiceConfigured -> "这个安装包尚未配置聊天服务。"
-                vm.chatSessionConfigured -> "已保存聊天连接凭据。"
-                BuildConfig.DEBUG -> "点「连接 DeepSeek」填写 Key，聊天凭据会自动保存。"
-                else -> "请填写项目提供的聊天连接凭据。"
-            })
+            Caption(vm.chatConnection)
+            TextButton(enabled = !vm.checkingChat, onClick = { vm.checkConnection(true) }) {
+                Text(if (vm.checkingChat) "正在检测…" else "检测聊天连接")
+            }
             if (vm.chatServiceConfigured) {
-                if (BuildConfig.DEBUG) {
+                if (BuildConfig.DEBUG && !BuildConfig.CHAT_API_URL.contains("127.0.0.1")) {
                     TextButton(enabled = !vm.busy, onClick = {
                         context.startActivity(android.content.Intent().setClassName(
                             context.packageName, "cn.shixin.diary.ChatSetupActivity"
@@ -223,6 +242,7 @@ fun ConsentScreen(vm: DiaryViewModel) {
                     }
                 }
             }
+        }
         }
     }
     editingSession?.let { feature ->

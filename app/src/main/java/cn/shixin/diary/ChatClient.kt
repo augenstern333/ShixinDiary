@@ -22,6 +22,7 @@ internal class ChatClient(private val baseUrl: String) {
         recent: List<ChatMessage>,
         token: String,
         diaryContext: PartnerDiaryContext? = null,
+        onPartial: suspend (String) -> Unit = {},
         authorize: suspend (suspend () -> Unit) -> Boolean
     ): ChatReply? = suspendCancellableCoroutine { continuation ->
         val connection = URL("$baseUrl/api/v1/agent/chat").openConnection() as HttpURLConnection
@@ -31,7 +32,7 @@ internal class ChatClient(private val baseUrl: String) {
         CoroutineScope(continuation.context).launch(Dispatchers.IO) {
             val result = runCatching {
                 try {
-                    request(connection, turn, recent, token, diaryContext, authorize)
+                    request(connection, turn, recent, token, diaryContext, onPartial, authorize)
                 } finally {
                     connection.disconnect()
                 }
@@ -46,6 +47,7 @@ internal class ChatClient(private val baseUrl: String) {
         recent: List<ChatMessage>,
         token: String,
         diaryContext: PartnerDiaryContext?,
+        onPartial: suspend (String) -> Unit,
         authorize: suspend (suspend () -> Unit) -> Boolean
     ): ChatReply? {
         val history = JSONArray()
@@ -64,7 +66,7 @@ internal class ChatClient(private val baseUrl: String) {
         connection.instanceFollowRedirects = false
         connection.doOutput = true
         connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-        connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("Accept", "text/event-stream")
         connection.setRequestProperty("Authorization", "Bearer $token")
         connection.setFixedLengthStreamingMode(payload.size)
         try {
@@ -77,8 +79,7 @@ internal class ChatClient(private val baseUrl: String) {
                     429 -> "RATE_LIMITED"
                     504 -> "TIMEOUT"
                     else -> code?.takeIf {
-                        it in setOf("VALIDATION_ERROR", "CONTENT_FILTERED", "MODEL_UNAVAILABLE",
-                            "INVALID_RESPONSE", "REQUEST_ID_CONFLICT", "PROVIDER_ERROR")
+                        it in CHAT_ERROR_CODES
                     } ?: "PROVIDER_ERROR"
                 }
                 val retry = if (status == 429) {
@@ -86,7 +87,35 @@ internal class ChatClient(private val baseUrl: String) {
                 } else 0
                 throw ChatFailure(fix, retry)
             }
-            val result = connection.inputStream.use(::readJson)
+            val result = if (connection.contentType?.startsWith("text/event-stream") == true) {
+                connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                    val partial = StringBuilder()
+                    var complete: JSONObject? = null
+                    while (complete == null) {
+                        val line = reader.readLine() ?: throw ChatFailure("STREAM_INTERRUPTED")
+                        if (line.length > 64 * 1024) throw ChatFailure("INVALID_RESPONSE")
+                        if (!line.startsWith("data:")) continue
+                        val event = JSONObject(line.removePrefix("data:").trim())
+                        if (event.optString("request_id") != requestId) throw ChatFailure("INVALID_RESPONSE")
+                        when (event.getString("type")) {
+                            "delta" -> {
+                                partial.append(event.getString("text"))
+                                if (partial.toString().toByteArray(Charsets.UTF_8).size > 32 * 1024) {
+                                    throw ChatFailure("INVALID_RESPONSE")
+                                }
+                                onPartial(partial.toString())
+                            }
+                            "complete" -> complete = event
+                            "error" -> throw ChatFailure(
+                                event.optString("error_code").takeIf { it in CHAT_ERROR_CODES } ?: "PROVIDER_ERROR",
+                                event.optLong("retry_after").coerceIn(0, 3600) * 1000
+                            )
+                            else -> throw ChatFailure("INVALID_RESPONSE")
+                        }
+                    }
+                    complete
+                }
+            } else connection.inputStream.use(::readJson)
             val reply = result.getString("reply").trim()
             val model = result.getString("model_id").trim()
             if (result.getString("request_id") != requestId || result.getString("status") != "succeeded" ||
@@ -112,3 +141,8 @@ internal class ChatClient(private val baseUrl: String) {
         return JSONObject(output.toString(Charsets.UTF_8.name()))
     }
 }
+
+internal val CHAT_ERROR_CODES = setOf("VALIDATION_ERROR", "CONTENT_FILTERED", "MODEL_UNAVAILABLE",
+    "INVALID_RESPONSE", "REQUEST_ID_CONFLICT", "PROVIDER_ERROR", "PROVIDER_AUTH_REQUIRED",
+    "BALANCE_INSUFFICIENT", "PROVIDER_FORBIDDEN", "SERVICE_UNAVAILABLE", "STREAM_INTERRUPTED",
+    "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "SESSION_EXPIRED")

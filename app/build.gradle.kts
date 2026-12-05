@@ -16,6 +16,7 @@ fun releaseServiceUrl(property: String) = providers.gradleProperty(property).orN
 
 val releaseEmotionUrl = releaseServiceUrl("shixinEmotionApiUrl")
 val releaseChatUrl = releaseServiceUrl("shixinChatApiUrl")
+val usbDebug = providers.gradleProperty("shixinUsbDebug").orNull == "true"
 
 android {
     namespace = "cn.shixin.diary"
@@ -37,8 +38,8 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".m1a"
-            buildConfigField("String", "CHAT_API_URL", "\"http://10.0.2.2:8002\"")
-            buildConfigField("String", "EMOTION_API_URL", "\"http://10.0.2.2:8001\"")
+            buildConfigField("String", "CHAT_API_URL", "\"${if (usbDebug) "http://127.0.0.1:18002" else "http://10.0.2.2:8002"}\"")
+            buildConfigField("String", "EMOTION_API_URL", "\"${if (usbDebug) "http://127.0.0.1:18001" else "http://10.0.2.2:8001"}\"")
         }
     }
 

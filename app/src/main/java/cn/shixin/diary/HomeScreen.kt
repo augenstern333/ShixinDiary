@@ -1,6 +1,7 @@
 package cn.shixin.diary
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +26,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,22 +51,34 @@ fun HomeScreen(
 ) {
     val outcomes by vm.emotionOverview.collectAsState()
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        Modifier.fillMaxSize().background(Cream).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 98.dp)) {
-            HomeDecoration(Modifier.align(Alignment.BottomEnd).size(122.dp, 69.dp))
-            Column(Modifier.align(Alignment.CenterStart).padding(end = 64.dp, top = 7.dp)) {
-                Text(LocalDate.now().format(weekdayDate), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(6.dp))
-                Text("你好呀！", style = MaterialTheme.typography.headlineLarge)
-                Caption("今天过得怎么样？")
-            }
-            IconButton(onClick = { vm.open(Screen.SETTINGS) }, modifier = Modifier.align(Alignment.TopEnd)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2.65f)) {
+            Image(
+                painter = painterResource(R.drawable.home_dreamy_kittens),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+            Box(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().height(26.dp)
+                    .background(Brush.verticalGradient(listOf(Color(0xFFFFE5D2), Color.Transparent)))
+            )
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Cream)))
+            )
+            Text(
+                LocalDate.now().format(weekdayDate),
+                Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 12.dp),
+                color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium
+            )
+            IconButton(onClick = { vm.open(Screen.CONSENT) }, modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp)) {
                 Icon(Icons.Default.Settings, contentDescription = "设置", tint = Ink)
             }
         }
-        Box {
+        Box(Modifier.padding(horizontal = 16.dp)) {
             Surface(Modifier.fillMaxWidth().padding(start = 5.dp, end = 4.dp).offset(y = 5.dp).matchParentSize(),
                 color = Apricot, shape = PaperShape) {}
             PaperCard(innerPadding = PaddingValues(14.dp)) {
@@ -76,35 +91,32 @@ fun HomeScreen(
                 OutlinedTextField(
                     value = vm.quick, onValueChange = vm::changeQuick, enabled = !vm.busy,
                     modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 6,
-                    placeholder = { Caption("写下此刻的心情、想法或发生的事…") },
+                    placeholder = { Caption("记点什么…") },
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Line, unfocusedContainerColor = Color(0xFFFFF5EB))
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Shortcut(DiaryGlyph.MOOD, "添加感受") { vm.edit(fromQuick = true) }
-                    Shortcut(DiaryGlyph.PHOTO, "添加图片") { vm.edit(fromQuick = true, pickImages = true) }
-                    Shortcut(DiaryGlyph.TAG, "添加标签") { vm.edit(fromQuick = true) }
                     Spacer(Modifier.weight(1f))
                     PrimaryButton("保存日记", onClick = { vm.saveQuick(onSaved) }, enabled = vm.quick.isNotBlank() && !vm.busy)
                 }
             }
         }
         val draftCount = drafts.size + if (vm.quick.isBlank()) 0 else 1
-        PaperCard(Modifier.clip(PaperShape).clickable(role = Role.Button) { vm.open(Screen.DRAFTS) }) {
+        PaperCard(Modifier.padding(horizontal = 16.dp).clip(PaperShape).clickable(role = Role.Button) { vm.open(Screen.DRAFTS) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = RoundedCornerShape(13.dp), color = PeachSoft) {
                     Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) { Glyph(DiaryGlyph.DRAFT, tint = Accent) }
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text("我的草稿", style = MaterialTheme.typography.titleMedium)
-                    Caption(if (draftCount == 0) "还没有草稿" else "有 ${draftCount} 篇未完成的日记")
+                    Caption(if (draftCount == 0) "暂无草稿" else "$draftCount 篇")
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Muted)
             }
         }
 
-        PaperCard {
+        PaperCard(Modifier.padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Glyph(DiaryGlyph.BOOK, tint = Accent)
                 Text("最近的日记", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
@@ -113,9 +125,9 @@ fun HomeScreen(
             if (entries.isEmpty()) {
                 Caption("第一篇日记会出现在这里。", Modifier.padding(vertical = 8.dp))
             } else {
-                entries.take(3).forEachIndexed { index, entry ->
+                entries.take(2).forEachIndexed { index, entry ->
                     if (index > 0) HorizontalDivider(color = Line)
-                    EntryRow(entry, onClick = { vm.diary(entry) }, analysisLabel = entry.analysisBadge(outcomes))
+                    DiaryAnalysisRow(vm, entry, outcomes)
                 }
             }
         }
@@ -178,15 +190,34 @@ internal fun PartnerCareCard(vm: DiaryViewModel) {
 }
 
 @Composable
+internal fun DiaryAnalysisRow(
+    vm: DiaryViewModel,
+    entry: Entry,
+    outcomes: Map<String, EmotionOverview>,
+    thumbnail: Boolean = false
+) {
+    val task = entry.currentEmotion(outcomes)
+    val canRetry = !entry.isSample && task?.taskState == "FAILED" && task.error != "BODY_TOO_LARGE"
+    EntryRow(
+        entry, { vm.detail(entry) }, thumbnail = thumbnail,
+        analysisLabel = entry.analysisBadge(outcomes),
+        onRetry = if (canRetry) ({ vm.analyze(entry) }) else null,
+        retryEnabled = !vm.busy
+    )
+}
+
+@Composable
 fun EntryRow(
     entry: Entry,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     thumbnail: Boolean = false,
-    analysisLabel: String? = null
+    analysisLabel: String? = null,
+    onRetry: (() -> Unit)? = null,
+    retryEnabled: Boolean = true
 ) {
     Row(
-        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 7.dp),
+        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (thumbnail && (entry.images.isNotEmpty() || entry.isSample)) {
@@ -199,25 +230,20 @@ fun EntryRow(
         }
         Column(Modifier.weight(1f).padding(end = 5.dp)) {
             Text(entry.displayTitle, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val preview = if (entry.isSample) "示例日记 · ${entry.body}" else entry.body
-            Text(preview, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (entry.isSample || entry.body.trim() != entry.displayTitle.trim()) {
+                val preview = if (entry.isSample) "示例日记 · ${entry.body}" else entry.body
+                Text(preview, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        if (analysisLabel != null) {
+        if (onRetry != null) {
+            TextButton(onClick = onRetry, enabled = retryEnabled) { Text("重试分析") }
+        } else if (analysisLabel != null) {
             AnalysisBadge(analysisLabel)
         } else {
             entry.mood?.let { MoodBadge(it) }
         }
         Spacer(Modifier.width(2.dp))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Muted, modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
-fun Shortcut(type: DiaryGlyph, label: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = label }) {
-        Box(Modifier.size(34.dp).background(Color(0xFFFFEDDE), CircleShape), contentAlignment = Alignment.Center) {
-            Glyph(type, Modifier.size(19.dp), tint = Ink)
-        }
     }
 }
 

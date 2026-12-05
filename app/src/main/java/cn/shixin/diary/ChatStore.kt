@@ -119,7 +119,7 @@ internal class ChatStore(private val database: DiaryDatabase) {
         val revision = revision() ?: return@withTransaction null
         val old = dao.turn(id) ?: return@withTransaction null
         if (old.state != "FAILED" || old.retryAt > System.currentTimeMillis()) return@withTransaction null
-        old.copy(state = "SENDING", error = null, retryAt = 0, consentRevision = revision, attempt = old.attempt + 1)
+        old.copy(state = "SENDING", reply = null, error = null, retryAt = 0, consentRevision = revision, attempt = old.attempt + 1)
             .also { dao.update(it) }
     }
 
@@ -175,9 +175,10 @@ internal class ChatStore(private val database: DiaryDatabase) {
         true
     }
 
-    suspend fun fail(turn: ChatTurn, code: String, retryAfterMs: Long = 0) = database.withTransaction {
+    suspend fun fail(turn: ChatTurn, code: String, retryAfterMs: Long = 0, partialReply: String? = null) = database.withTransaction {
         val row = current(turn) ?: return@withTransaction
-        dao.update(row.copy(state = "FAILED", error = code, retryAt = System.currentTimeMillis() + retryAfterMs))
+        dao.update(row.copy(state = "FAILED", error = code, reply = partialReply?.takeIf(String::isNotBlank),
+            retryAt = System.currentTimeMillis() + retryAfterMs))
     }
 
     private suspend fun current(turn: ChatTurn): ChatTurn? = dao.turn(turn.requestId)?.takeIf {

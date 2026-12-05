@@ -106,7 +106,8 @@ class DeepSeekTransportTest(unittest.TestCase):
 
     def test_provider_auth_and_rate_errors_stay_distinct_from_app_auth(self):
         provider = DeepSeek("fixture-key", "https://example.test", "fixture-model", 2, 400)
-        for status, expected in ((401, "MODEL_UNAVAILABLE"), (429, "RATE_LIMITED"), (504, "TIMEOUT")):
+        for status, expected in ((401, "PROVIDER_AUTH_REQUIRED"), (402, "BALANCE_INSUFFICIENT"),
+                                 (403, "PROVIDER_FORBIDDEN"), (429, "RATE_LIMITED"), (504, "TIMEOUT")):
             provider.opener.open = Mock(side_effect=HTTPError(
                 "https://example.test", status, "test", {"Retry-After": "31"}, None))
             with self.assertRaises(ApiError) as rejected:

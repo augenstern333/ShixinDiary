@@ -6,3 +6,5 @@ local.properties
 **/build/
 *.iml
 /app/src/debug/res/values/app_name.local.xml
+__pycache__/
+*.pyc

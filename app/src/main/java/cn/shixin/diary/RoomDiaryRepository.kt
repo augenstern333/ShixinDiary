@@ -9,6 +9,8 @@ import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -80,6 +82,44 @@ internal class RoomDiaryRepository(
     suspend fun deleteEntry(id: String) = mutate { dao.deleteDiary(id) }
     suspend fun deleteDraft(id: String) = mutate { dao.deleteDraft(id) }
     suspend fun recoverImageCleanup() = writes.withLock { prune() }
+
+    suspend fun exportBackup(output: java.io.OutputStream) = writes.withLock {
+        val snapshot = database.withTransaction {
+            dao.allDiaries().map { BackupDiary(it.toEntry(), it.row.createdAt, it.row.updatedAt, it.row.zoneId) } to
+                (dao.allDrafts().map(DraftRecord::toDraft) + listOfNotNull(quick()))
+        }
+        withContext(Dispatchers.IO) { DiaryBackup.write(output, snapshot.first, snapshot.second, files::backupFile) }
+    }
+
+    suspend fun importBackup(preview: BackupPreview): BackupImportResult = writes.withLock {
+        try {
+            preview.imageNames.forEach { files.restore(File(preview.directory, it), it) }
+            database.withTransaction {
+                var importedDiaries = 0
+                var importedDrafts = 0
+                var skipped = 0
+                for (item in preview.diaries) {
+                    val entry = item.entry
+                    if (dao.diary(entry.id) != null) { skipped++; continue }
+                    dao.putDiary(DiaryRow(entry.id, entry.title.ifBlank { null }, entry.body,
+                        entry.contentVersion, entry.contentHash, entry.mood?.name, entry.date.toString(),
+                        item.zoneId, item.createdAt, item.updatedAt))
+                    dao.putMedia(mediaFor(entry.images, diaryId = entry.id))
+                    dao.putTags(entry.tags.map { TagRow(UUID.randomUUID().toString(), it, createdAt = item.createdAt) })
+                    dao.linkTags(dao.tags(entry.tags).map { DiaryTagRow(entry.id, it.id) })
+                    importedDiaries++
+                }
+                for (draft in preview.drafts) {
+                    if (dao.draft(draft.id) != null) { skipped++; continue }
+                    writeDraft(draft)
+                    importedDrafts++
+                }
+                BackupImportResult(importedDiaries, importedDrafts, skipped)
+            }
+        } finally {
+            prune()
+        }
+    }
 
     private suspend fun writeQuick(body: String): Draft? {
         val existing = dao.quick()

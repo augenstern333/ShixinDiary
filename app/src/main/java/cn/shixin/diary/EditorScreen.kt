@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun EditorScreen(vm: DiaryViewModel, onSaved: (String) -> Unit) {
     val form = vm.input
+    var showExtras by rememberSaveable { mutableStateOf(form.mood != null || form.images.isNotEmpty() || form.tags.isNotEmpty()) }
     var tagText by remember { mutableStateOf("") }
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(6)) { uris ->
         vm.addPhotos(uris)
@@ -34,6 +36,7 @@ fun EditorScreen(vm: DiaryViewModel, onSaved: (String) -> Unit) {
     }
     LaunchedEffect(vm.photoPickerRequested) {
         if (vm.photoPickerRequested) {
+            showExtras = true
             vm.consumePhotoPickerRequest()
             pickImages()
         }
@@ -51,12 +54,18 @@ fun EditorScreen(vm: DiaryViewModel, onSaved: (String) -> Unit) {
                 OutlinedTextField(form.body, { vm.changeInput(vm.input.copy(body = it)) }, Modifier.fillMaxWidth(),
                     enabled = !vm.busy, minLines = 6, label = { Text("正文") }, placeholder = { Caption("今天发生了什么？") }, shape = RoundedCornerShape(14.dp))
             }
+            PaperCard(innerPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("心情 · 图片 · 标签", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { showExtras = !showExtras }) { Text(if (showExtras) "收起" else "展开") }
+                }
+            }
+            if (showExtras) {
             PaperCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Glyph(DiaryGlyph.MOOD, tint = Accent)
-                    Text("记录时的心情（可选）", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+                    Text("心情", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
                 }
-                Caption("这项会计入回顾里的手选心情。", Modifier.padding(top = 3.dp, bottom = 5.dp))
                 Mood.entries.chunked(3).forEach { moods ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         moods.forEach { mood ->
@@ -114,6 +123,7 @@ fun EditorScreen(vm: DiaryViewModel, onSaved: (String) -> Unit) {
                     }) { Text("添加") }
                 }
             }
+        }
         }
         Surface(color = Paper, shadowElevation = 1.dp) {
             Row(

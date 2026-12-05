@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +36,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,7 +51,10 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val longDate = DateTimeFormatter.ofPattern("yyyy年M月d日  EEEE", Locale.CHINA)
+private val longDate = DateTimeFormatter.ofPattern("yyyy年M月d日 '·' EEEE", Locale.CHINA)
+private val journalPaper = Color(0xFFFFF9F0)
+private val journalEdge = Color(0xFFF1DCC7)
+private val journalPeach = Color(0xFFE49D7D)
 private val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
 
 @Composable
@@ -58,38 +65,61 @@ fun DiaryScreen(vm: DiaryViewModel, entries: List<Entry>, bottomPadding: Dp) {
     val feature = entries.firstOrNull { it.id == vm.selectedDiaryId && it.date == day }
         ?: entries.firstOrNull { it.date == day }
     val visibleWeek = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    var showMenu by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFFFF2E3), journalPaper)))
+            .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("我的日记", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
-            IconButton(onClick = { vm.selectDiary(LocalDate.now()) }) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text("我的日记", style = MaterialTheme.typography.headlineLarge, fontFamily = FontFamily.Serif, color = Ink)
+                PawMark(Modifier.padding(start = 4.dp).size(19.dp), journalPeach)
+            }
+            JournalAction(onClick = { vm.selectDiary(LocalDate.now()) }) {
                 Icon(Icons.Default.DateRange, contentDescription = "回到今天", tint = Accent)
             }
-            IconButton(onClick = { vm.open(Screen.SEARCH) }) {
+            JournalAction(onClick = { vm.open(Screen.SEARCH) }) {
                 Icon(Icons.Default.Search, contentDescription = "搜索日记", tint = Accent)
             }
+            Box {
+                JournalAction(onClick = { showMenu = true }) { Icon(Icons.Default.MoreVert, "更多日记操作", tint = Accent) }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(text = { Text("全部日记") }, onClick = {
+                        showMenu = false
+                        vm.searchQuery = ""
+                        vm.open(Screen.SEARCH)
+                    })
+                    DropdownMenuItem(text = { Text("我的草稿") }, onClick = {
+                        showMenu = false
+                        vm.open(Screen.DRAFTS)
+                    })
+                }
+            }
         }
-        PaperCard(innerPadding = PaddingValues(4.dp, 8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Surface(color = journalPaper, shape = RoundedCornerShape(22.dp), border = BorderStroke(1.dp, journalEdge)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 WeekArrow(previous = true) { vm.selectDiary(day.minusWeeks(1)) }
                 weekdays.forEachIndexed { index, name ->
                     val date = visibleWeek.plusDays(index.toLong())
                     val active = day == date
                     Column(
                         Modifier.weight(1f).heightIn(min = 57.dp).clip(RoundedCornerShape(12.dp))
-                            .background(if (active) PeachSoft else Color.Transparent)
                             .clickable(role = Role.Button) { vm.selectDiary(date) }
                             .padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(name, color = Muted, fontSize = 11.sp)
-                        Text(date.dayOfMonth.toString(), color = Ink, fontSize = 15.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
-                        if (entries.any { it.date == date }) {
-                            Spacer(Modifier.height(2.dp))
-                            Box(Modifier.size(4.dp).background(Accent, CircleShape))
+                        Column(Modifier.width(30.dp).height(34.dp).background(
+                            if (active) journalPeach else Color.Transparent, RoundedCornerShape(11.dp)
+                        ), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Text(date.dayOfMonth.toString(), color = if (active) Color.White else Ink, fontSize = 15.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                            Box(Modifier.size(4.dp).background(
+                                if (entries.any { it.date == date }) {
+                                    if (active) Color.White else journalPeach
+                                } else Color.Transparent, CircleShape
+                            ))
                         }
                     }
                 }
@@ -100,18 +130,34 @@ fun DiaryScreen(vm: DiaryViewModel, entries: List<Entry>, bottomPadding: Dp) {
         if (feature == null) {
             EmptyPaper("这天还没有日记", "选择其他日期，或写下一篇新日记。", "写日记") { vm.edit() }
         } else {
-            DiaryDetailCard(vm, feature, onEdit = { vm.edit(entry = feature) },
-                onDelete = { vm.deleteEntry(feature.id) })
+            key(feature.id) {
+                DiaryDetailCard(vm, feature, onEdit = { vm.edit(entry = feature) }, onDelete = { vm.deleteEntry(feature.id) })
+            }
         }
 
-        if (entries.isNotEmpty()) {
-            Text("最近记录", Modifier.padding(start = 5.dp), style = MaterialTheme.typography.titleLarge)
-            PaperCard(innerPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
-                entries.forEachIndexed { index, entry ->
-                    if (index > 0) HorizontalDivider(color = Line)
-                    EntryRow(entry, { vm.detail(entry) }, thumbnail = true, analysisLabel = entry.analysisBadge(outcomes))
+        if (entries.any { it.id != feature?.id }) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("最近记录", Modifier.weight(1f).padding(start = 5.dp), style = MaterialTheme.typography.titleLarge)
+                TextButton(onClick = { vm.searchQuery = ""; vm.open(Screen.SEARCH) }) { Text("全部") }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                entries.filter { it.id != feature?.id }.take(3).forEach { entry ->
+                    Surface(color = journalPaper, shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, journalEdge)) {
+                        Box(Modifier.padding(horizontal = 10.dp)) {
+                    DiaryAnalysisRow(vm, entry, outcomes, thumbnail = true)
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun JournalAction(onClick: () -> Unit, content: @Composable () -> Unit) {
+    IconButton(onClick = onClick) {
+        Surface(shape = CircleShape, color = journalPaper, border = BorderStroke(1.dp, journalEdge)) {
+            Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) { content() }
         }
     }
 }
@@ -128,35 +174,45 @@ private fun WeekArrow(previous: Boolean, onClick: () -> Unit) {
 fun DiaryDetailCard(vm: DiaryViewModel, entry: Entry, onEdit: () -> Unit, onDelete: () -> Unit) {
     var menu by remember(entry.id) { mutableStateOf(false) }
     var confirmingDelete by remember(entry.id) { mutableStateOf(false) }
-    Box {
-        Surface(Modifier.matchParentSize().padding(start = 5.dp, end = 5.dp).offset(y = 5.dp),
-            shape = PaperShape, color = Apricot) {}
-        PaperCard(innerPadding = PaddingValues(17.dp)) {
+    Box(Modifier.padding(top = 7.dp, bottom = 9.dp)) {
+        Surface(Modifier.matchParentSize().offset(y = 9.dp).padding(horizontal = 5.dp),
+            shape = PaperShape, color = Color(0xFFF5DEC7), border = BorderStroke(1.dp, journalEdge)) {}
+        Surface(Modifier.matchParentSize().offset(x = 3.dp, y = 5.dp),
+            shape = PaperShape, color = Color(0xFFFFECD9), border = BorderStroke(1.dp, journalEdge)) {}
+        Surface(Modifier.fillMaxWidth(), shape = PaperShape, color = journalPaper, border = BorderStroke(1.dp, journalEdge)) {
+          Column(Modifier.padding(17.dp)) {
             Box(Modifier.fillMaxWidth()) {
                 val date = entry.date.format(longDate)
                 Caption(if (entry.isSample) "$date · 示例日记" else date, Modifier.padding(top = 5.dp, end = 64.dp))
                 CatPortrait(Modifier.align(Alignment.TopEnd).size(57.dp, 36.dp))
             }
-            Text(entry.displayTitle, style = MaterialTheme.typography.headlineMedium)
+            Text(entry.displayTitle, style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif, color = Ink)
             Spacer(Modifier.height(9.dp))
             Text(entry.body, style = MaterialTheme.typography.bodyLarge)
             if (entry.isSample) {
                 Spacer(Modifier.height(13.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    val tile = Modifier.weight(1f).height(83.dp).clip(RoundedCornerShape(12.dp))
+                    val tile = Modifier.weight(1f).aspectRatio(1.8f).clip(RoundedCornerShape(12.dp))
                     SampleLandscape(0, tile)
                     SampleLandscape(1, tile)
                 }
             } else if (entry.images.isNotEmpty()) {
                 Spacer(Modifier.height(13.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    entry.images.chunked(2).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            row.forEach { uri ->
-                                val tile = Modifier.weight(1f).height(83.dp).clip(RoundedCornerShape(12.dp))
-                                EntryImage(uri, tile)
+                    entry.images.chunked(2).forEach { photos ->
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            photos.forEach { uri ->
+                                val frame = if (photos.size == 1) {
+                                    Modifier.fillMaxWidth(.55f).aspectRatio(.70f)
+                                } else {
+                                    Modifier.weight(1f).aspectRatio(2f)
+                                }
+                                EntryImage(uri, frame, ContentScale.Fit)
                             }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                 }
@@ -184,7 +240,10 @@ fun DiaryDetailCard(vm: DiaryViewModel, entry: Entry, onEdit: () -> Unit, onDele
                     }
                 }
                 Surface(color = Cream, shape = RoundedCornerShape(12.dp)) {
-                    EmotionDetail(vm, entry, Modifier.padding(horizontal = 8.dp))
+                    Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                        Text("♡  今天的情绪", style = MaterialTheme.typography.titleMedium, color = Ink)
+                        EmotionDetail(vm, entry)
+                    }
                 }
             }
             if (entry.tags.isNotEmpty()) {
@@ -205,6 +264,17 @@ fun DiaryDetailCard(vm: DiaryViewModel, entry: Entry, onEdit: () -> Unit, onDele
                         }
                     }
                 }
+            }
+          }
+        }
+        Canvas(Modifier.align(Alignment.TopStart).offset(x = 12.dp, y = (-8).dp).size(19.dp, 29.dp)) {
+            rotate(24f) {
+                drawRoundRect(journalPeach, Offset(size.width * .15f, 0f),
+                    androidx.compose.ui.geometry.Size(size.width * .7f, size.height),
+                    androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()), style = Stroke(1.7.dp.toPx()))
+                drawRoundRect(Color(0xFFB67B60), Offset(size.width * .31f, 3.dp.toPx()),
+                    androidx.compose.ui.geometry.Size(size.width * .37f, size.height * .69f),
+                    androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()), style = Stroke(1.dp.toPx()))
             }
         }
     }
@@ -238,7 +308,7 @@ fun SearchScreen(vm: DiaryViewModel) {
             PaperCard {
                 results.forEachIndexed { index, entry ->
                     if (index > 0) HorizontalDivider(color = Line)
-                    EntryRow(entry, { vm.detail(entry) }, thumbnail = true, analysisLabel = entry.analysisBadge(outcomes))
+                    DiaryAnalysisRow(vm, entry, outcomes, thumbnail = true)
                 }
             }
         }
@@ -246,7 +316,7 @@ fun SearchScreen(vm: DiaryViewModel) {
 }
 
 @Composable
-fun EntryImage(uri: String, modifier: Modifier) {
+fun EntryImage(uri: String, modifier: Modifier, contentScale: ContentScale = ContentScale.Crop) {
     val context = LocalContext.current
     val bitmap by produceState<ImageBitmap?>(null, uri, context) {
         value = withContext(Dispatchers.IO) {
@@ -265,10 +335,17 @@ fun EntryImage(uri: String, modifier: Modifier) {
             }.getOrNull()
         }
     }
-    if (bitmap == null) {
-        Box(modifier.background(PeachSoft), contentAlignment = Alignment.Center) { Glyph(DiaryGlyph.PHOTO, tint = Muted) }
+    val image = bitmap
+    if (image == null) {
+        val placeholder = if (contentScale == ContentScale.Fit) modifier else modifier.background(PeachSoft)
+        Box(placeholder, contentAlignment = Alignment.Center) { Glyph(DiaryGlyph.PHOTO, tint = Muted) }
     } else {
-        Image(bitmap!!, contentDescription = "日记图片", modifier = modifier, contentScale = ContentScale.Crop)
+        Image(
+            image,
+            contentDescription = "日记图片",
+            modifier = modifier,
+            contentScale = contentScale
+        )
     }
 }
 

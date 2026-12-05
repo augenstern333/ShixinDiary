@@ -47,7 +47,7 @@ class EmotionWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         }
         try {
             if (!canReachLocalEmotionService(applicationContext)) throw EmotionHttpError("LOCAL_NETWORK_PERMISSION")
-            val token = EmotionSession(applicationContext).token() ?: throw EmotionHttpError("AUTH_REQUIRED")
+            val token = EmotionSession(applicationContext).token() ?: throw EmotionHttpError("CREDENTIAL_MISSING")
             val result = EmotionClient(BuildConfig.EMOTION_API_URL).analyze(request, token) { send ->
                 store.withAuthorizedSend(request, send)
             }

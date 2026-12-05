@@ -11,6 +11,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -22,7 +26,7 @@ import kotlinx.coroutines.sync.withLock
 enum class Screen(val title: String) {
     HOME("首页"), DIARY("日记"), REVIEW("回顾"), PARTNER("伙伴"),
     DRAFTS("我的草稿"), EDIT("写日记"), DETAIL("日记详情"), SEARCH("搜索日记"),
-    SETTINGS("设置"), CONSENT("AI 与隐私"), CHAT("小猫伙伴")
+    CONSENT("设置与隐私"), CHAT("小猫伙伴")
 }
 
 internal enum class OnlineFeature(val purpose: EmotionConsentKind, val title: String, val description: String) {
@@ -48,6 +52,113 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         private set
     internal val chat = chatStore.history.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private var chatJob: Job? = null
+    internal var streamingReply by mutableStateOf("")
+        private set
+    internal var streamingRequestId by mutableStateOf<String?>(null)
+        private set
+    internal var emotionConnection by mutableStateOf("尚未检测连接")
+        private set
+    internal var chatConnection by mutableStateOf("尚未检测连接")
+        private set
+    internal var checkingEmotion by mutableStateOf(false)
+        private set
+    internal var checkingChat by mutableStateOf(false)
+        private set
+    internal var backupBusy by mutableStateOf(false)
+        private set
+    internal var backupStatus by mutableStateOf("备份文件保存在你选择的位置。")
+        private set
+    internal var backupPreview by mutableStateOf<BackupPreview?>(null)
+        private set
+
+    internal fun dismissBackupPreview() {
+        if (backupBusy) return
+        backupPreview?.discard()
+        backupPreview = null
+    }
+
+    internal fun exportBackup(uri: Uri) {
+        if (backupBusy || !ready) return
+        backupBusy = true
+        backupStatus = "正在导出…"
+        viewModelScope.launch {
+            try {
+                saves.withLock {
+                    persistQuick()
+                    withContext(Dispatchers.IO) {
+                        val output = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+                            ?: throw IOException("无法创建备份文件。")
+                        output.use { repository.exportBackup(it) }
+                    }
+                }
+                backupStatus = "备份已导出。"
+            } catch (error: CancellationException) { throw error
+            } catch (_: Exception) {
+                backupStatus = "导出未完成，请检查存储空间和文件权限后重试。"
+            } finally { backupBusy = false }
+        }
+    }
+
+    internal fun previewBackup(uri: Uri) {
+        if (backupBusy || !ready) return
+        dismissBackupPreview()
+        backupBusy = true
+        backupStatus = "正在校验备份…"
+        viewModelScope.launch {
+            var prepared: BackupPreview? = null
+            try {
+                backupPreview = withContext(Dispatchers.IO) {
+                    val app = getApplication<Application>()
+                    val input = app.contentResolver.openInputStream(uri) ?: throw IOException()
+                    input.use { DiaryBackup.read(it, app.cacheDir) }.also { prepared = it }
+                }
+                backupStatus = "校验完成，等待确认恢复。"
+            } catch (error: CancellationException) {
+                withContext(NonCancellable + Dispatchers.IO) { prepared?.discard() }
+                throw error
+            } catch (_: Exception) {
+                backupStatus = "无法读取备份，请检查文件格式、完整性及文件权限。"
+            } finally { backupBusy = false }
+        }
+    }
+
+    internal fun importBackup() {
+        val preview = backupPreview ?: return
+        if (backupBusy) return
+        backupBusy = true
+        viewModelScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { repository.importBackup(preview) }
+                backupStatus = "已恢复 ${result.diaries} 篇日记、${result.drafts} 篇草稿，跳过 ${result.skipped} 条重复记录。"
+            } catch (error: CancellationException) { throw error
+            } catch (_: Exception) {
+                backupStatus = "恢复失败，现有记录未被覆盖。请检查备份和存储空间。"
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) { preview.discard() }
+                backupPreview = null
+                backupBusy = false
+            }
+        }
+    }
+
+    internal fun checkConnection(chat: Boolean) {
+        if (if (chat) checkingChat else checkingEmotion) return
+        if (chat) checkingChat = true else checkingEmotion = true
+        viewModelScope.launch {
+            try {
+                val result = if (!canReachLocalEmotionService(getApplication<Application>())) {
+                    "请先允许访问本机服务。"
+                } else ServiceConnection.check(
+                    if (chat) BuildConfig.CHAT_API_URL else BuildConfig.EMOTION_API_URL,
+                    if (chat) chatSession.token() else session.token(), chat)
+                if (chat) chatConnection = result else emotionConnection = result
+            } finally {
+                if (chat) checkingChat = false else checkingEmotion = false
+            }
+        }
+    }
+
+    fun stopChat() { chatJob?.cancel() }
     internal val consentState = repository.emotions.consents.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     internal val emotionOverview = repository.emotions.overview().stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap()
@@ -362,6 +473,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         try {
             if (token.isBlank()) session.clear() else session.save(token.trim())
             sessionConfigured = session.configured
+            emotionConnection = "凭据已更新，请检测连接"
             scheduleEmotion()
         } catch (_: java.security.GeneralSecurityException) {
             storageError = "设备无法保存连接凭据，请重试。"
@@ -374,6 +486,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         try {
             if (token.isBlank()) chatSession.clear() else chatSession.save(token.trim())
             chatSessionConfigured = chatSession.configured
+            chatConnection = "凭据已更新，请检测连接"
         } catch (_: java.security.GeneralSecurityException) {
             storageError = "无法保存聊天凭据。"
         } catch (_: IllegalStateException) {
@@ -458,7 +571,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     internal fun refreshCarePrompt() {
-        if (!ready || screen !in setOf(Screen.HOME, Screen.PARTNER)) return
+        if (!ready || screen != Screen.HOME) return
         viewModelScope.launch {
             reportFailure {
                 val enabled = consentState.value.any { it.purpose == EmotionConsentKind.PARTNER_CARE.key && it.granted }
@@ -468,7 +581,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
                     carePrompt = null
                     return@reportFailure
                 }
-                if (carePrompt?.key == context.key || screen !in setOf(Screen.HOME, Screen.PARTNER)) return@reportFailure
+                if (carePrompt?.key == context.key || screen != Screen.HOME) return@reportFailure
                 carePrompt = null
                 val now = System.currentTimeMillis()
                 val last = partnerPreferences.getLong("care_last_shown", 0)
@@ -493,8 +606,11 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         openChat()
     }
 
-    fun openChat(prompt: String? = null) {
-        if (prompt != null && chatText.isBlank()) chatText = prompt
+    internal var chatJumpTarget by mutableStateOf<String?>(null)
+        private set
+
+    fun openChat(requestId: String? = null) {
+        chatJumpTarget = requestId
         open(Screen.CHAT)
     }
 
@@ -536,23 +652,32 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
                     if (!canReachLocalEmotionService(getApplication<Application>())) {
                         throw ChatFailure("LOCAL_NETWORK_PERMISSION")
                     }
-                    val token = chatSession.token() ?: throw ChatFailure("UNAUTHORIZED")
+                    val token = chatSession.token() ?: throw ChatFailure("CREDENTIAL_MISSING")
                     val context = chatStore.diaryContext(turn)
-                    val reply = chatClient.send(turn, chatStore.recent(turn, context), token, context) { send ->
+                    streamingRequestId = turn.requestId
+                    streamingReply = ""
+                    val reply = chatClient.send(turn, chatStore.recent(turn, context), token, context, onPartial = { text ->
+                        withContext(Dispatchers.Main.immediate) { streamingReply = text }
+                    }) { send ->
                         if (context == null) chatStore.sendIfAllowed(turn, send)
                         else chatStore.sendWithDiaryIfAllowed(turn, context, send)
                     }
                     if (reply != null) chatStore.complete(turn, reply, context)
                     else chatStore.fail(turn, "DIARY_CONTEXT_CHANGED")
                 } catch (error: ChatFailure) {
-                    chatStore.fail(turn, error.code, error.retryAfterMs)
+                    chatStore.fail(turn, error.code, error.retryAfterMs, streamingReply)
+                } catch (error: CancellationException) {
+                    withContext(NonCancellable) { chatStore.fail(turn, "STOPPED", partialReply = streamingReply) }
+                    throw error
                 } catch (_: IOException) {
-                    chatStore.fail(turn, "NETWORK_ERROR")
+                    chatStore.fail(turn, "NETWORK_ERROR", partialReply = streamingReply)
                 }
             } catch (_: SQLException) {
                 storageError = "聊天记录保存失败，请重试。"
             } finally {
                 chatSending = false
+                streamingReply = ""
+                streamingRequestId = null
             }
         }
     }

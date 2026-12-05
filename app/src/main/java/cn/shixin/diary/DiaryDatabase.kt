@@ -120,6 +120,10 @@ internal interface DiaryDao {
     fun diaries(): Flow<List<DiaryRecord>>
 
     @Transaction
+    @Query("SELECT * FROM diaries ORDER BY created_at DESC, id")
+    suspend fun allDiaries(): List<DiaryRecord>
+
+    @Transaction
     @Query("""
         SELECT * FROM diaries
         WHERE title LIKE :pattern ESCAPE '\' OR body LIKE :pattern ESCAPE '\'
@@ -130,6 +134,10 @@ internal interface DiaryDao {
     @Transaction
     @Query("SELECT * FROM diary_drafts WHERE quick_slot IS NULL ORDER BY updated_at DESC, id")
     fun drafts(): Flow<List<DraftRecord>>
+
+    @Transaction
+    @Query("SELECT * FROM diary_drafts WHERE quick_slot IS NULL ORDER BY updated_at DESC, id")
+    suspend fun allDrafts(): List<DraftRecord>
 
     @Transaction
     @Query("SELECT * FROM diary_drafts WHERE quick_slot = 1")

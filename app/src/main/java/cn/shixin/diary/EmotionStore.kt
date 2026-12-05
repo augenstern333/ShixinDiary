@@ -14,7 +14,8 @@ internal enum class EmotionLabel(val code: String, val title: String, val symbol
     MOVED("being_moved", "感动", "♡"), AFFECTION("affection", "喜爱", "♥"), CALM("calm", "平静", "○"),
     SADNESS("sadness", "悲伤", "☁"), ANXIETY("anxiety", "焦虑", "◇"), ANGER("anger", "愤怒", "⚡"),
     HURT("hurt_unfairness", "委屈", "☂"), LONELINESS("loneliness", "孤独", "☾"), GUILT("guilt", "内疚", "↶"),
-    SURPRISE("surprise", "惊讶", "!"), CONFUSION("confusion", "困惑／迷茫", "?");
+    SURPRISE("surprise", "惊讶", "!"), CONFUSION("confusion", "困惑／迷茫", "?"),
+    FATIGUE("fatigue", "劳累", "☾");
 
     companion object {
         fun fromCode(code: String?): EmotionLabel? = entries.firstOrNull { it.code == code }

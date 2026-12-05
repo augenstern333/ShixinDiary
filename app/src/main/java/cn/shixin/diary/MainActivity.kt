@@ -72,7 +72,7 @@ fun ShixinApp(vm: DiaryViewModel) {
     val permissions by vm.consentState.collectAsState()
     val emotionResults by vm.emotionOverview.collectAsState()
     LaunchedEffect(screen, entries, permissions, emotionResults, vm.ready) {
-        if (screen == Screen.HOME || screen == Screen.PARTNER) vm.refreshCarePrompt()
+        if (screen == Screen.HOME) vm.refreshCarePrompt()
         if (screen == Screen.HOME && vm.catGreeting) vm.refreshCatGreeting()
     }
 
@@ -99,7 +99,7 @@ fun ShixinApp(vm: DiaryViewModel) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                CatPortrait(Modifier.size(38.dp, 27.dp))
+                                PartnerCatArt(Modifier.size(36.dp))
                                 Text(screen.title, style = MaterialTheme.typography.titleMedium)
                             }
                         } else {
@@ -160,7 +160,6 @@ fun ShixinApp(vm: DiaryViewModel) {
                 Screen.DRAFTS -> DraftsScreen(vm, drafts)
                 Screen.EDIT -> EditorScreen(vm, toast)
                 Screen.SEARCH -> SearchScreen(vm)
-                Screen.SETTINGS -> SettingsScreen(vm)
                 Screen.CONSENT -> ConsentScreen(vm)
                 Screen.DETAIL -> {
                     val entry = displayedEntries.firstOrNull { it.id == vm.detailId }

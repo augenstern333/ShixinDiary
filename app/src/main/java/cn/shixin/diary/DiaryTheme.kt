@@ -47,14 +47,27 @@ private val diaryColors = lightColorScheme(
     background = Cream, onBackground = Ink, surface = Paper, onSurface = Ink, onSurfaceVariant = Muted,
     outline = Color(0xFFA98B79), outlineVariant = Line, secondary = Color(0xFF795331)
 )
+private fun diaryText(size: Int, height: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(
+    fontFamily = FontFamily.SansSerif, fontWeight = weight, fontSize = size.sp,
+    lineHeight = height.sp, letterSpacing = 0.sp
+)
+
 private val diaryTypography = Typography(
-    headlineLarge = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 36.sp, lineHeight = 44.sp),
-    headlineMedium = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 36.sp),
-    titleLarge = TextStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 28.sp),
-    titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 25.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 22.sp),
-    labelLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp)
+    displayLarge = diaryText(36, 44, FontWeight.Medium),
+    displayMedium = diaryText(32, 40, FontWeight.Medium),
+    displaySmall = diaryText(28, 36, FontWeight.Medium),
+    headlineLarge = diaryText(28, 36, FontWeight.SemiBold),
+    headlineMedium = diaryText(24, 32, FontWeight.SemiBold),
+    headlineSmall = diaryText(22, 28, FontWeight.Medium),
+    titleLarge = diaryText(18, 25, FontWeight.Medium),
+    titleMedium = diaryText(15, 22, FontWeight.Medium),
+    titleSmall = diaryText(14, 20, FontWeight.Medium),
+    bodyLarge = diaryText(15, 23),
+    bodyMedium = diaryText(13, 20),
+    bodySmall = diaryText(12, 18),
+    labelLarge = diaryText(13, 18, FontWeight.Medium),
+    labelMedium = diaryText(12, 17, FontWeight.Medium),
+    labelSmall = diaryText(11, 16)
 )
 
 @Composable
@@ -137,6 +150,7 @@ internal fun analysisColor(title: String): Color = when (EmotionLabel.entries.fi
     EmotionLabel.GUILT -> Color(0xFFDBCABC)
     EmotionLabel.SURPRISE -> Color(0xFFFFF2C9)
     EmotionLabel.CONFUSION -> Color(0xFFE6DDF4)
+    EmotionLabel.FATIGUE -> Color(0xFFE4EDF3)
     null -> when (title) {
         DiaryPolarity.POSITIVE.title -> Color(0xFFFFE6A6)
         DiaryPolarity.NEGATIVE.title -> Color(0xFFDCE7F2)

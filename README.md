@@ -16,6 +16,22 @@
 
 M1-A 的日记、自动草稿、图片、标签和搜索继续使用 Room 本地数据。M1-B 使用 MacBERT 提供主要情绪分析，M2 伙伴聊天可通过独立的 DeepSeek App 接口联调。
 
+## 连接、聊天和备份
+
+首页和伙伴页的设置按钮直接进入「设置与隐私」，分别检测情绪分析和聊天连接。
+检测会验证对应连接凭据及模型是否可用；聊天 Key 错误、余额不足与手机连接凭据错误会分别提示。
+服务需同步更新到当前版本，诊断使用认证的 `POST /api/v1/analysis/connection` 与 `POST /api/v1/agent/connection`。
+
+聊天沿用 `POST /api/v1/agent/chat`，通过 `Accept: text/event-stream` 请求增量回复，普通 JSON 请求仍兼容。
+流式事件包含 `delta`、`complete` 或 `error`；只有收到有效完成事件后才将回复标记为成功。
+停止生成和连接中断会保留已收到的文字，但未完成回复不参与后续上下文。重试沿用原消息编号。
+
+「设置与隐私 → 日记备份」可以导出 ZIP 并通过系统文件选择器恢复，恢复前展示数量。
+备份包含个人日记、草稿、图片、标签和手选心情，不包含聊天记录、AI 分析结果、情绪修正与凭据。
+同编号记录跳过，草稿恢复为独立草稿；导入不会自动上传日记。
+格式为 `shixin-diary-backup` v1，带图片 SHA-256 校验，限制解压总量 512 MB、单图 64 MB、清单 32 MB。
+回顾页支持切换历史周/月，并点击每日情绪柱查看当日日记。
+
 ## M1-B 本机联调
 
 M1-B 通过项目 App API 使用组员交付的 `emotion_diary_v1` MacBERT 模型。日记保存后，WorkManager 按授权调度整篇分析。用户可修正主情绪、标记无明显情绪或撤销纠正。周/月回顾独立统计模型结果和手选心情。
@@ -43,6 +59,23 @@ M1-B 通过项目 App API 使用组员交付的 `emotion_diary_v1` MacBERT 模�
 本机接口测试可运行 `python -B -m unittest discover -s backend -v`。Android 迁移和回归测试可运行 `.\gradlew.bat :app:connectedDebugAndroidTest`。 真实联调用例 `LiveMacBertTest` 默认跳过，启动两项本机服务后，单独运行该用例并通过 instrumentation 参数 `loopbackSession` 提供临时凭据。Room v2 通过显式迁移保留 M1-A 数据，Debug 应用 ID 仍为 `cn.shixin.diary.m1a`，安装名称为「拾心 M1-B」。
 
 ## M2 小猫伙伴本机联调
+
+### USB 真机调试
+
+真机通过 USB 连接电脑并允许 USB 调试后，用 `adb devices` 确认设备状态为 `device`。
+使用 `.\gradlew.bat :app:installDebug -PshixinUsbDebug=true` 安装真机调试版，
+再执行 `adb reverse tcp:18001 tcp:18001` 和 `adb reverse tcp:18002 tcp:18002`。
+该构建通过手机回环地址访问电脑，拔掉 USB 后连接将中断；默认 Debug 构建仍用于模拟器。
+
+情绪分析接口需要以 `python -B backend/emotion_api.py --port 18001 --model-url http://127.0.0.1:18010 --local-session` 启动，
+MacBERT 模型包中的服务则以 `python serve.py --device cpu --port 18010` 启动。
+首次使用需按前文签发情绪凭据，并填入 App。
+聊天接口可在设置好 `DEEPSEEK_API_KEY` 后执行 `python -B backend/chat_api.py --port 18002`，
+首次使用需先设置独立的 `SHIXIN_CHAT_SESSION_TOKEN` 并执行 `python -B backend/chat_api.py --issue-local-session`，
+将该聊天凭据填入 App 的聊天设置。勿将 DeepSeek Key 填入聊天凭据栏。
+`pair_chat.ps1` 的自动配对入口仅支持模拟器。
+
+上述端口用于避开其他工程及打印软件可能占用的 8000、8002；不要据端口正在监听就判断拾心服务已运行。
 
 伙伴聊天使用独立的 App 接口和聊天凭据。MacBERT 继续通过原有端口和凭据提供日记情绪分析。聊天历史存入同一个 Room 数据库的聊天表，首次升级从 v2 无损迁移到 v3。分析和聊天分别授权，示例对话不会写入聊天表。
 
