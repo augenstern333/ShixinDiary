@@ -71,6 +71,23 @@ class EmotionApiTest(unittest.TestCase):
         self.assertEqual(200, self.post(self.token)[0])
         self.assertEqual(429, self.post(self.token, request_id=str(uuid.uuid4()))[0])
 
+    def test_connection_accepts_the_configured_bilingual_version(self):
+        version = "emotion_diary_en_zh_v1"
+        self.api.health = lambda: {"model_version": version}
+        health = f"http://127.0.0.1:{self.server.server_port}/api/v1/health"
+        with self.assertRaises(HTTPError) as wrong_version:
+            urlopen(health, timeout=5)
+        self.assertEqual(503, wrong_version.exception.code)
+        self.api.model_version = version
+        with urlopen(health, timeout=5) as response:
+            self.assertEqual(version, json.load(response)["emotion_model"])
+        request = Request(
+            f"http://127.0.0.1:{self.server.server_port}/api/v1/analysis/connection",
+            method="POST", headers={"Authorization": f"Bearer {self.token}"},
+        )
+        with urlopen(request, timeout=5) as response:
+            self.assertEqual(version, json.load(response)["emotion_model"])
+
 
 class LocalSessionTest(unittest.TestCase):
     def test_persistent_credential_survives_restart_then_expires(self):

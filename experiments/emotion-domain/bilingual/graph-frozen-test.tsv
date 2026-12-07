@@ -1,0 +1,70 @@
+# language	label	kind	text
+en	joy	implicit	Our dog learned to ring the bell. I was grinning all afternoon and called three people just to tell them.
+en	joy	contrast	I'd been dreading the results. When the message came through I laughed so hard I had to put my phone down.
+en	satisfaction	outcome	The new hinge clears the wall by the exact gap I'd marked. I shut the door twice and felt quietly pleased with the job.
+en	satisfaction	outcome	I checked my final tally against the receipts. Every number matched, and that made a slow afternoon feel worthwhile.
+en	anticipation	future	My train leaves on Sunday. I keep imagining the first walk through the city and wishing the next three days away.
+en	anticipation	future	The telescope will arrive next week. I've already looked up which patch of sky to point it at first.
+en	being_moved	kindness	My classmates quietly took turns bringing dinner while my arm was in a sling. Finding the rota made my eyes fill up.
+en	being_moved	kindness	The postman set aside a letter he knew was important to me. I was touched that he'd remembered after all those weeks.
+en	affection	attachment	She falls asleep with a book open across her chest every night. I find the little ritual so endearing.
+en	affection	attachment	I could watch the old rabbit stretching in the sunlight for hours. I have such a soft spot for her.
+en	calm	implicit	I shut the laptop and watched the dusk come in. My breathing slowed and there was finally nothing demanding an answer.
+en	calm	implicit	I stood by the river in the cold air. After a few minutes my shoulders relaxed and my head went quiet.
+en	sadness	loss	The council took down the gate to the pool where Dad used to take me. I felt a heaviness that stayed with me after I got home.
+en	sadness	loss	I brought the plant home from the empty flat. I cried over it again while clearing a space on the windowsill.
+en	anxiety	future	I can't stop thinking the school might call while I'm in the meeting. My stomach knots every time my phone lights up.
+en	anxiety	future	The repair estimate comes tomorrow. I have spent hours worrying about how I'll pay if it is higher than I can afford.
+en	anger	blockage	He sprayed paint all over the bike rack again. I felt my temper rise before I'd even got off the bus.
+en	anger	blockage	The plumber blamed the mess on me and slammed the door. I spent the next hour furious.
+en	hurt_unfairness	treatment	They read out the thank-yous and left out the only person who stayed to clear up. I wanted them to see how hard I'd tried.
+en	hurt_unfairness	treatment	Everyone took the same shortcut, yet I was the only one docked a day's pay. Nobody let me explain my side.
+en	loneliness	connection	I ate beside the share plates at the end of the table. There are people here, but nobody I can talk to about the things that matter to me.
+en	loneliness	connection	I nearly left the radio on overnight just to hear another voice. I miss having someone in the flat with me.
+en	guilt	agency	I told my mother I was too busy to see her when I was free all day. I feel bad about lying and want to put it right.
+en	guilt	agency	I used my colleague's idea without checking with her first. I know I should have asked and I owe her an apology.
+en	surprise	expectation	I expected the locker to be empty. When I opened it and found a fresh pie inside, I just stared.
+en	surprise	expectation	I was taken aback to hear my quietest student volunteer to give the speech.
+en	confusion	information	One sign says that the buses stop here and the other says they do not. I still cannot work out where we're expected to stand.
+en	confusion	information	The first page tells me to remove a pin that the sketch doesn't show. I read it three times and it still makes no sense.
+en	no_clear_emotion	negation	I wasn't anxious about the delivery. I entered the tracking number and printed a copy for the file.
+en	no_clear_emotion	reported	The woman at the counter said she was furious. She signed the form, and I stamped the date in the top corner.
+en	no_clear_emotion	reported	"I feel guilty," said the man in the audiobook. I paused it at the end of the chapter and put away the dishes.
+en	no_clear_emotion	objective	I carried the parcel downstairs and left it with the concierge. The receipt lists the time as eight twenty.
+en	uncertain	mixed_emotion	I was delighted to get the keys and heartbroken about who wasn't there to see it. All I can say is both feelings stayed.
+en	uncertain	mixed_emotion	I worried all morning but was excited too. I couldn't tell which feeling was stronger when the door opened.
+en	uncertain	ambiguous	I watched the light change on the landing and went back to the chair. I don't quite know how I felt.
+mixed	joy	implicit	最后一轮翻盘了，I kept laughing all the way back to the office，连电梯坏了都没扫兴。
+mixed	satisfaction	outcome	这一回桌布终于缝平了，the corners came out exactly how I wanted them.
+mixed	anticipation	future	约在月底见面，I can't wait to hear all her stories，盼了好几天。
+mixed	being_moved	kindness	回来一看门口多了副手套，I was deeply touched that my neighbor remembered my size.
+mixed	affection	attachment	她把帽子戴反了，I have such a soft spot for the way she laughs at herself.
+mixed	calm	implicit	静静坐在台阶上，my mind went quiet and my breathing slowed.
+mixed	sadness	loss	搬空了那间练琴房，I felt low for the rest of the evening，手一直没舍得松开门把。
+mixed	anxiety	future	还没拿到面试结果，I can't stop worrying about what they'll say.
+mixed	anger	blockage	他第三次弄丢我的钥匙，I was furious and wanted to yell.
+mixed	hurt_unfairness	treatment	大家都迟到了，I was the only one blamed and nobody listened to my side.
+mixed	loneliness	connection	一屋子都在说话，I still felt like I had nobody I could talk to.
+mixed	guilt	agency	说错话让她难堪了，I feel awful about it and owe her an apology.
+mixed	surprise	expectation	盒里跳出一只纸鹤，I never expected it to move at all.
+mixed	confusion	information	图上两个箭头指反了，I couldn't make sense of which direction to go.
+mixed	no_clear_emotion	reported	她说 I felt so angry about the game，我把比赛记录和计分纸一起收起来。
+mixed	uncertain	mixed_emotion	检查有好消息，I felt relieved and was grieving an old loss at the same time，两股感受一样重。
+zh	joy	implicit	球撞到横杆又弹进门里。我笑着跟旁边人击掌，走回家的脚步还是忍不住蹦。
+zh	satisfaction	outcome	晾干后把新烧的盘子挨个看了一遍，釉色和草图上一样。折腾一周总算做得称心。
+zh	anticipation	future	寄来的车票摆上书桌以后，我隔一会儿就看看日期。真想明早就能去找表姐。
+zh	being_moved	kindness	师傅搬家前还特意把用惯了的尺留给我。他没多说什么，我却看着那张便签鼻子发酸。
+zh	affection	attachment	它每天都把拖鞋叼成一前一后。看见小狗歪头等夸奖，我总忍不住想抱抱它。
+zh	calm	implicit	在楼下石凳上坐到风小了些。肩膀松下来，也不用再急着翻手机。
+zh	sadness	loss	那封信以后不会再有回音了。我把信纸收好，又在空桌前掉了眼泪。
+zh	anxiety	future	明早复查，睡下又起来好几次。总怕漏看了哪条坏消息，心一直吊着。
+zh	anger	blockage	门上的新锁又被人撬坏了。气得我把钥匙拍到桌上，站了半天才说话。
+zh	hurt_unfairness	treatment	明明那份活一半是我做的，合照时却把我叫去拿东西。想解释也没人肯听。
+zh	loneliness	connection	楼下有人在聊晚饭的事。我把对话框翻了一遍，还是想不出给谁说说这一天。
+zh	guilt	agency	为了早点走，我把她留下来一个人收拾。我后来一直过意不去，应该回去道歉。
+zh	surprise	expectation	本来以为只是空袋子，里面却滚出一个会响的陀螺。我愣在那里没接住。
+zh	confusion	information	通知要带两张表，可附件三张都叫申请单。我看了几遍还是搞不懂哪两张。
+zh	no_clear_emotion	negation	我并没有生气，把临时变更的时间抄到了日历上，随后把笔放进抽屉。
+zh	no_clear_emotion	reported	组员说他担心得睡不着。我记录了新会议室的号码，把两份材料送到前台。
+zh	uncertain	mixed_emotion	房子卖掉了，既觉得卸下负担又舍不得。两边在心里来回，都一样重。
+zh	uncertain	ambiguous	把门上那张旧贴纸揭下来又贴回去。我在那里坐了很久，说不上心里是什么滋味。

@@ -1,4 +1,4 @@
-"""Local Shixin App API for the published MacBERT service."""
+"""Local Shixin App API for the diary emotion model."""
 import argparse
 from collections import deque
 from dataclasses import dataclass
@@ -129,7 +129,8 @@ def load_local_session(path):
 
 
 class EmotionApi:
-    def __init__(self, session_token, predict, health=None, ttl_seconds=7200, requests_per_minute=30):
+    def __init__(self, session_token, predict, health=None, ttl_seconds=7200, requests_per_minute=30,
+                 model_version=MODEL_ID):
         if isinstance(session_token, LocalSession):
             self.token_digest = session_token.digest
             self.expires_at = session_token.expires_at
@@ -140,6 +141,7 @@ class EmotionApi:
             self.session_clock = time.monotonic
         self.predict = predict
         self.health = health
+        self.model_version = model_version
         self.requests_per_minute = requests_per_minute
         self.recent = deque()
         self.cache = {}
@@ -150,6 +152,12 @@ class EmotionApi:
         incoming = hashlib.sha256(token.encode("utf-8")).digest()
         if self.session_clock() >= self.expires_at or not hmac.compare_digest(self.token_digest, incoming):
             raise ApiError(401, "AUTH_REQUIRED")
+
+    def check_model(self):
+        service = self.health() if self.health else None
+        if not isinstance(service, dict) or service.get("model_version") != self.model_version:
+            raise ApiError(503, "MODEL_UNAVAILABLE")
+        return {"status": "ok", "emotion_model": self.model_version}
 
     def analyze(self, data):
         ids = identity(data)
@@ -245,11 +253,7 @@ def make_server(host, port, api):
             if self.path != "/api/v1/health":
                 return self.reply(404, {"error": "NOT_FOUND"})
             try:
-                service = api.health() if api.health else None
-                version = service.get("model_version") if isinstance(service, dict) else None
-                if version != MODEL_ID:
-                    raise ApiError(503, "MODEL_UNAVAILABLE")
-                self.reply(200, {"status": "ok", "emotion_model": version})
+                self.reply(200, api.check_model())
             except ApiError:
                 self.reply(503, {"error": "MODEL_UNAVAILABLE"})
 
@@ -262,10 +266,7 @@ def make_server(host, port, api):
                 api.authenticate(self.headers.get("Authorization", ""))
                 if self.path == "/api/v1/analysis/connection":
                     self.close_connection = True
-                    service = api.health() if api.health else None
-                    if not isinstance(service, dict) or service.get("model_version") != MODEL_ID:
-                        raise ApiError(503, "MODEL_UNAVAILABLE")
-                    return self.reply(200, {"status": "ok", "emotion_model": MODEL_ID})
+                    return self.reply(200, api.check_model())
                 if self.headers.get_content_type() != "application/json":
                     raise ApiError(415, "UNSUPPORTED_CONTENT_TYPE")
                 try:
@@ -297,6 +298,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument("--model-url", default=os.environ.get("MACBERT_INTERNAL_BASE_URL", "http://127.0.0.1:8000"))
+    parser.add_argument("--model-version", default=MODEL_ID, help="Expected model version for connection checks")
     parser.add_argument("--model-timeout", type=int, choices=range(1, 56), default=40, metavar="1–55")
     parser.add_argument("--session-seconds", type=int, choices=range(60, 86401), metavar="60–86400")
     local = parser.add_mutually_exclusive_group()
@@ -304,6 +306,8 @@ def main():
     local.add_argument("--issue-local-session", action="store_true",
                        help="Save or replace the 30-day local credential using the environment token, then exit")
     args = parser.parse_args()
+    if not 0 < len(args.model_version.strip()) <= 100:
+        parser.error("--model-version must contain 1–100 characters")
     if args.session_seconds is not None and (args.local_session or args.issue_local_session):
         parser.error("--session-seconds applies only to the temporary session")
     token = os.environ.get("SHIXIN_EMOTION_SESSION_TOKEN", "")
@@ -318,7 +322,8 @@ def main():
             except FileNotFoundError:
                 parser.error("No local credential is saved. Run --issue-local-session first.")
         model = ModelService(args.model_url, args.model_timeout)
-        api = EmotionApi(token, model.predict, model.health, ttl_seconds=args.session_seconds or 7200)
+        api = EmotionApi(token, model.predict, model.health, ttl_seconds=args.session_seconds or 7200,
+                         model_version=args.model_version.strip())
     except (OSError, ValueError) as error:
         parser.error(str(error))
     with make_server("127.0.0.1", args.port, api) as server:

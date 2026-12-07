@@ -56,6 +56,10 @@ M1-B 通过项目 App API 使用组员交付的 `emotion_diary_v1` MacBERT 模�
 
 两个 Python 服务只监听宿主机回环地址。发行版可通过 `-PshixinEmotionApiUrl=https://服务域名` 配置地址，默认在线模式不可用。公网部署需另行提供 HTTPS 和正式的会话签发。开发凭据请留在本机，不写入工程配置或 Git。
 
+中英文情绪模型包可用 `python serve_bilingual.py --device cpu --port 8000` 启动。纯中文日记继续使用原版 MacBERT，英文和包含英文片段的日记使用双语权重。App API 启动命令需加入 `--model-version emotion_diary_router_en_zh_v1`，已有 APK 可以继续使用。
+
+[双语实验目录](experiments/emotion-domain/bilingual/)包括训练、推理和图谱评估脚本。英文留出集从 5/48 提升到 30/48，中英混写从 10/16 提升到 14/16，路由后中文挑战集保持 33/48。这些结果来自虚构日记。图谱在新留出的 69 条样例上开启前后均判对 44 条，默认推理使用双语模型及中文原版，无需图谱配置。
+
 本机接口测试可运行 `python -B -m unittest discover -s backend -v`。Android 迁移和回归测试可运行 `.\gradlew.bat :app:connectedDebugAndroidTest`。 真实联调用例 `LiveMacBertTest` 默认跳过，启动两项本机服务后，单独运行该用例并通过 instrumentation 参数 `loopbackSession` 提供临时凭据。Room v2 通过显式迁移保留 M1-A 数据，Debug 应用 ID 仍为 `cn.shixin.diary.m1a`，安装名称为「拾心 M1-B」。
 
 ## M2 小猫伙伴本机联调

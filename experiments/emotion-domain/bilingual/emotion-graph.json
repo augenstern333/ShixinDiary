@@ -1,0 +1,447 @@
+{
+  "appraisals": {
+    "positive_outcome": "joy",
+    "desired_completion": "satisfaction",
+    "desired_future": "anticipation",
+    "unexpected_care": "being_moved",
+    "warm_attachment": "affection",
+    "reduced_pressure": "calm",
+    "loss": "sadness",
+    "future_threat": "anxiety",
+    "blocked_goal": "anger",
+    "unfair_treatment": "hurt_unfairness",
+    "lack_of_connection": "loneliness",
+    "responsibility_for_harm": "guilt",
+    "unexpected_event": "surprise",
+    "incompatible_information": "confusion"
+  },
+  "concepts": [
+    [
+      "delight",
+      "positive_outcome",
+      1,
+      [
+        "\\boverjoyed\\b",
+        "\\b(?:burst|broke) into laugh(?:ter|ing)\\b",
+        "\\bgrinn(?:ed|ing) (?:all|the whole)\\b",
+        "\\blaughed so hard\\b",
+        "\\bsmil(?:ed|ing) all the way\\b"
+      ],
+      [
+        "开心得.{0,8}(?:跳|笑|蹦)",
+        "笑得.{0,10}(?:停不下来|直不起腰)",
+        "乐得合不拢嘴",
+        "笑了一路"
+      ]
+    ],
+    [
+      "celebration",
+      "positive_outcome",
+      0.7,
+      [
+        "\\b(?:cheered|jumped for joy|started dancing|ran around cheering)\\b",
+        "\\b(?:beaming|bouncing on (?:my|our) toes)\\b"
+      ],
+      [
+        "欢呼",
+        "忍不住拍手",
+        "跟.{0,8}击掌"
+      ]
+    ],
+    [
+      "desired_result",
+      "desired_completion",
+      1,
+      [
+        "\\bexactly (?:what|how) (?:i|we) (?:wanted|had planned|planned|meant)\\b",
+        "\\b(?:felt |was )?(?:quietly |quite )?pleased with (?:the|my|how)\\b",
+        "\\bworth (?:all )?the effort\\b"
+      ],
+      [
+        "(?:做|干|收拾)得(?:很|挺|真)?满意",
+        "(?:正是|就是)我想要的效果",
+        "终于做妥了",
+        "做得.{0,5}称心"
+      ]
+    ],
+    [
+      "finished_work",
+      "desired_completion",
+      0.72,
+      [
+        "\\b(?:came|turned) out just right\\b",
+        "\\bfeel(?:s|t)? good to see everything fit\\b",
+        "\\bevery (?:number|piece) matched\\b"
+      ],
+      [
+        "刚好是我想要的",
+        "(?:核|对)完一遍.{0,8}(?:都对|全对)"
+      ]
+    ],
+    [
+      "eager_waiting",
+      "desired_future",
+      1,
+      [
+        "\\bcan(?:not|'t|’t) wait (?:to|for|until)\\b",
+        "\\blook(?:ing)? forward to\\b",
+        "\\bwish(?:ing)? (?:the (?:days|weeks)|the next \\w+ days) away\\b",
+        "\\bcounting (?:down )?the days\\b"
+      ],
+      [
+        "盼着.{0,8}(?:见面|出发|到来)",
+        "(?:等|盼)不及了",
+        "真想.{0,9}(?:早点|明早|现在).{0,4}(?:见|去|出发)",
+        "倒数着日子"
+      ]
+    ],
+    [
+      "preparing_ahead",
+      "desired_future",
+      0.7,
+      [
+        "\\bkeep (?:picturing|imagining|wondering what)\\b",
+        "\\bmarked (?:it|the visit) on the calendar\\b"
+      ],
+      [
+        "日历.{0,8}(?:圈了|折了)",
+        "想象着到时候"
+      ]
+    ],
+    [
+      "touched_by_kindness",
+      "unexpected_care",
+      1,
+      [
+        "\\b(?:deeply |really |so )?touched (?:that|by|when|me)\\b",
+        "\\b(?:kindness|thoughtfulness|gentleness) (?:of it )?(?:nearly )?made me cry\\b",
+        "\\bblinked back tears at how much (?:care|thought)\\b"
+      ],
+      [
+        "感动得",
+        "太感动了",
+        "鼻子(?:一下|突然|有点)?发酸",
+        "鼻子一下子酸",
+        "心里(?:一|有点)暖"
+      ]
+    ],
+    [
+      "remembered_kindness",
+      "unexpected_care",
+      0.74,
+      [
+        "\\b(?:my|her) (?:eyes filled up|throat tighten(?:ed)?)\\b",
+        "\\b(?:kept|remembered) .{0,35}(?:tears|me cry)\\b"
+      ],
+      [
+        "默默帮我",
+        "为我.{0,9}(?:特意|悄悄)",
+        "眼眶发热"
+      ]
+    ],
+    [
+      "fondness",
+      "warm_attachment",
+      1,
+      [
+        "\\b(?:feel|felt|feeling) (?:so |very )?fond of\\b",
+        "\\b(?:have|had) (?:such )?a soft spot for\\b",
+        "\\b(?:i )?adore (?:the|him|her|it|those)\\b",
+        "\\bfind.{0,35}(?:so|really|very) endearing\\b"
+      ],
+      [
+        "(?:真|特别|非常|好)喜欢(?:她|他|它)",
+        "觉得.{0,10}可爱",
+        "(?:就|总)忍不住想(?:抱|亲)"
+      ]
+    ],
+    [
+      "tender_attention",
+      "warm_attachment",
+      0.7,
+      [
+        "\\bcould (?:watch|listen to).{0,50}(?:all (?:day|afternoon|evening)|for hours)\\b",
+        "\\b(?:love|loved) (?:those|watching|that little)\\b"
+      ],
+      [
+        "舍不得(?:动|放手|换掉)",
+        "小心地摸了摸"
+      ]
+    ],
+    [
+      "quieting",
+      "reduced_pressure",
+      1,
+      [
+        "\\b(?:my )?(?:thoughts|mind|head) (?:finally )?(?:went quiet|quieted|settled down)\\b",
+        "\\bfelt (?:at peace|settled and unhurried|really peaceful)\\b",
+        "\\bthe noise in my head had gone quiet\\b"
+      ],
+      [
+        "心里.{0,7}(?:慢慢|终于)?安静下来",
+        "呼吸.{0,7}慢了下来",
+        "脑子里.{0,7}安静了"
+      ]
+    ],
+    [
+      "physical_ease",
+      "reduced_pressure",
+      0.7,
+      [
+        "\\bmy shoulders (?:unclenched|relaxed)\\b",
+        "\\bmy breathing (?:slowed|settled)\\b"
+      ],
+      [
+        "肩膀(?:慢慢|一下)?松下来",
+        "不慌不忙"
+      ]
+    ],
+    [
+      "sad_loss",
+      "loss",
+      1,
+      [
+        "\\bfelt (?:terribly |unusually |really )?(?:low|miserable|sad|down)\\b",
+        "\\b(?:felt|feeling|with) (?:a |that )?(?:heavy feeling|heavy heart|heaviness)\\b",
+        "\\bheartbroken\\b"
+      ],
+      [
+        "难过得",
+        "觉得.{0,8}(?:很难过|特别难过)",
+        "心里(?:很|一阵)?难受",
+        "心.{0,4}沉下去"
+      ]
+    ],
+    [
+      "grieving",
+      "loss",
+      0.72,
+      [
+        "\\b(?:i )?miss (?:him|her|them|the people|those days)\\b",
+        "\\b(?:cried|crying|in tears).{0,32}(?:gone|empty|miss|loss)\\b",
+        "\\b(?:grieving|mourn(?:ed|ing))\\b"
+      ],
+      [
+        "想起来就哭",
+        "眼泪忍不住掉",
+        "越想念越难过"
+      ]
+    ],
+    [
+      "persistent_worry",
+      "future_threat",
+      1,
+      [
+        "\\b(?:cannot|can't|can’t|couldn't|couldn’t) stop worrying\\b",
+        "\\b(?:spent|lay awake).{0,38}\\bworry(?:ing|ing over)\\b",
+        "\\b(?:afraid|worried) (?:that |about )?.{0,12}might\\b",
+        "\\bwhat (?:could|might) go wrong\\b"
+      ],
+      [
+        "(?:一直|总|特别)担心",
+        "总怕.{0,12}(?:坏|出错|赶不上)",
+        "(?:担心|紧张)得.{0,8}(?:睡不着|发抖)",
+        "心一直吊着"
+      ]
+    ],
+    [
+      "tension",
+      "future_threat",
+      0.75,
+      [
+        "\\bmy stomach (?:was )?(?:has been |is |in |has )?(?:in knots|knots|tightens)\\b",
+        "\\blay awake.{0,38}(?:what if|go badly|worry)\\b",
+        "\\bmy chest tightens\\b"
+      ],
+      [
+        "心里发慌",
+        "越想越焦虑",
+        "心悬着"
+      ]
+    ],
+    [
+      "rage",
+      "blocked_goal",
+      1,
+      [
+        "\\b(?:furious|livid|in a rage|boiling with anger)\\b",
+        "\\b(?:feel|felt|feeling) my temper ris(?:e|ing)\\b",
+        "\\bso (?:mad|angry) .{0,25}(?:that|wanted to)\\b"
+      ],
+      [
+        "气得.{0,9}(?:拍|骂|吼|摔)",
+        "气得不行",
+        "火气.{0,6}(?:上来|上涌)",
+        "咬牙.{0,12}(?:骂|吼)"
+      ]
+    ],
+    [
+      "held_temper",
+      "blocked_goal",
+      0.73,
+      [
+        "\\b(?:wanted|nearly) to (?:shout|yell|scream)\\b",
+        "\\bclench(?:ed|ing) my teeth.{0,32}(?:shout|yell)\\b"
+      ],
+      [
+        "忍不住想骂",
+        "想冲上去吼"
+      ]
+    ],
+    [
+      "singled_out",
+      "unfair_treatment",
+      1,
+      [
+        "\\bi was the only one (?:blamed|punished|written up|dock(?:ed)?|singled out)\\b",
+        "\\bfelt (?:unfairly judged|singled out|wronged|overlooked)\\b",
+        "\\b(?:never|nobody|no one).{0,20}(?:heard|hear|listen to) my side\\b"
+      ],
+      [
+        "只有我.{0,5}(?:被罚|挨骂|背锅)",
+        "心里很委屈",
+        "没(?:有)?人肯听我解释",
+        "不让(?:我)?解释"
+      ]
+    ],
+    [
+      "withheld_credit",
+      "unfair_treatment",
+      0.72,
+      [
+        "\\b(?:left|leaving) out (?:my|the only person)\\b",
+        "\\b(?:without|erased) my name\\b",
+        "\\bcredit(?:ed)? everyone else\\b"
+      ],
+      [
+        "明明.{0,12}(?:是我|我们一起).{0,9}(?:却|反而)",
+        "把我的名字.{0,8}(?:抹|去|删)"
+      ]
+    ],
+    [
+      "disconnection",
+      "lack_of_connection",
+      1,
+      [
+        "\\b(?:nobody|no one|no-one) (?:i|I) (?:could|can|felt able to) (?:call|talk to)\\b",
+        "\\bfelt (?:entirely |completely |utterly )?alone\\b",
+        "\\bfelt (?:very |incredibly |really )?lonely\\b",
+        "\\bmiss having someone\\b"
+      ],
+      [
+        "找不到人说话",
+        "没(?:有)?人可以说说话",
+        "觉得.{0,7}(?:孤单|孤独)",
+        "想不出给谁说"
+      ]
+    ],
+    [
+      "wanting_company",
+      "lack_of_connection",
+      0.75,
+      [
+        "\\bwish(?:ed)? there was someone (?:here|to sit|i could)\\b",
+        "\\bthere was nobody i could talk to\\b"
+      ],
+      [
+        "想有个人陪",
+        "好想有人陪我",
+        "不知道找谁聊"
+      ]
+    ],
+    [
+      "own_mistake",
+      "responsibility_for_harm",
+      1,
+      [
+        "\\b(?:i )?(?:owe|owed) (?:him|her|them|you|someone) an apology\\b",
+        "\\b(?:feel|felt|feeling) (?:awful|bad|terrible|guilty) (?:about|for)\\b",
+        "\\bi (?:wish|wished) i could take it back\\b"
+      ],
+      [
+        "(?:一直|真|很)过意不去",
+        "(?:欠|应该给).{0,8}(?:道歉|一个歉)",
+        "内疚得",
+        "怪自己"
+      ]
+    ],
+    [
+      "repairing_harm",
+      "responsibility_for_harm",
+      0.74,
+      [
+        "\\b(?:i should|i should have|i want to) (?:apologize|apologise)\\b",
+        "\\bi (?:know i )?should have asked\\b",
+        "\\bi let (?:him|her|them|someone) down\\b"
+      ],
+      [
+        "后悔自己",
+        "该回去道歉",
+        "我不该.{0,7}(?:怪|骂|骗|瞒)"
+      ]
+    ],
+    [
+      "startled",
+      "unexpected_event",
+      1,
+      [
+        "\\b(?:taken aback|caught me (?:completely )?off guard|took me by surprise)\\b",
+        "\\bi (?:never|hadn't|hadn’t) expected that\\b",
+        "\\bthe last thing i expected\\b",
+        "\\b(?:was|felt) (?:really |so )?(?:stunned|surprised)\\b"
+      ],
+      [
+        "吃了一惊",
+        "大吃一惊",
+        "完全没想到",
+        "愣了好几秒",
+        "愣在(?:原地|那里)"
+      ]
+    ],
+    [
+      "expectation_mismatch",
+      "unexpected_event",
+      0.74,
+      [
+        "\\b(?:i )?expected .{1,45}\\b(?:instead|but|and (?:found|saw))\\b",
+        "\\bit stopped me in my tracks\\b"
+      ],
+      [
+        "本来以为.{1,24}(?:竟|却)",
+        "居然出现"
+      ]
+    ],
+    [
+      "cannot_make_sense",
+      "incompatible_information",
+      1,
+      [
+        "\\b(?:couldn't|couldn’t|can't|can’t|cannot) (?:make sense of|figure out|tell which|work out where)\\b",
+        "\\b(?:can't|can’t|cannot) (?:see|work out) why\\b",
+        "\\b(?:i am|i'm|i’m|felt) (?:really |completely )?confused\\b"
+      ],
+      [
+        "搞不懂",
+        "弄不明白",
+        "不知道该(?:选|走|用)哪个",
+        "看不懂.{0,12}(?:怎么|什么意思)",
+        "分不清.{0,8}哪个"
+      ]
+    ],
+    [
+      "contradictory_directions",
+      "incompatible_information",
+      0.74,
+      [
+        "\\b(?:still )?makes no sense\\b",
+        "\\bi don(?:’t|'t| not) know which (?:one|direction|way|date)\\b",
+        "\\b(?:unsure|unclear) (?:what|which|where)\\b"
+      ],
+      [
+        "越看越迷糊",
+        "怎么都对不上",
+        "一头雾水"
+      ]
+    ]
+  ]
+}
