@@ -315,14 +315,17 @@ fun SearchScreen(vm: DiaryViewModel) {
     }
 }
 
+internal val LocalDiaryStorageKey = staticCompositionLocalOf { "" }
+
 @Composable
 fun EntryImage(uri: String, modifier: Modifier, contentScale: ContentScale = ContentScale.Crop) {
     val context = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(null, uri, context) {
+    val storageKey = LocalDiaryStorageKey.current
+    val bitmap by produceState<ImageBitmap?>(null, uri, context, storageKey) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 require(DiaryImages.storedImageName.matches(uri))
-                val file = java.io.File(java.io.File(context.filesDir, IMAGE_DIRECTORY), uri)
+                val file = java.io.File(diaryImageDirectory(context, storageKey), uri)
                 ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
                     val longest = maxOf(info.size.width, info.size.height)
                     if (longest > 900) {

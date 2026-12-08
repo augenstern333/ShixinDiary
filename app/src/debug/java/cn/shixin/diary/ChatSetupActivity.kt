@@ -1,6 +1,7 @@
 package cn.shixin.diary
 
 import android.content.Intent
+import android.database.SQLException
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
@@ -56,6 +57,19 @@ class ChatSetupActivity : ComponentActivity() {
                 var busy by remember { mutableStateOf(false) }
                 var complete by remember { mutableStateOf(false) }
                 var error by remember { mutableStateOf<String?>(null) }
+                var account by remember { mutableStateOf<AccountProfile?>(null) }
+                var checkingAccount by remember { mutableStateOf(true) }
+                val accounts = remember { AccountStore(AccountDatabase.get(applicationContext)) }
+                LaunchedEffect(accounts) {
+                    try {
+                        account = accounts.active()
+                    } catch (_: SQLException) {
+                        error = "无法读取本机账户。"
+                    } finally {
+                        checkingAccount = false
+                    }
+                }
+                val signedIn = account
                 val scope = rememberCoroutineScope()
                 Column(
                     Modifier.fillMaxSize().background(Cream).imePadding().padding(24.dp),
@@ -63,6 +77,15 @@ class ChatSetupActivity : ComponentActivity() {
                 ) {
                     Text("连接 DeepSeek", style = MaterialTheme.typography.headlineLarge)
                     when {
+                        checkingAccount -> Caption("正在读取本机账户…")
+                        signedIn == null -> {
+                            Caption(error ?: "请先登录拾心，再打开连接设置。")
+                            PrimaryButton("返回拾心", {
+                                startActivity(Intent(this@ChatSetupActivity, MainActivity::class.java)
+                                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                                finish()
+                            })
+                        }
                         complete -> {
                             Text("已连接，30 天聊天凭据已自动保存。")
                             Caption("回到拾心后，在「AI 与隐私」开启伙伴聊天。")
@@ -73,7 +96,7 @@ class ChatSetupActivity : ComponentActivity() {
                             })
                         }
                         setup == null -> {
-                            if (EmotionSession(applicationContext, EmotionConsentKind.AGENT_CHAT).configured) {
+                            if (EmotionSession(applicationContext, EmotionConsentKind.AGENT_CHAT, signedIn.storageKey).configured) {
                                 Text("聊天凭据已保存。")
                                 Caption("如果要更换 DeepSeek Key，请先在电脑开启本机配对。")
                             } else {
@@ -100,7 +123,11 @@ class ChatSetupActivity : ComponentActivity() {
                                     try {
                                         val token = receiveCredential(setup.secret, setup.pin, input)
                                         pending = null
-                                        EmotionSession(applicationContext, EmotionConsentKind.AGENT_CHAT).save(token)
+                                        if (accounts.active() != signedIn) {
+                                            error = "本机账户已切换，请重新打开连接设置。"
+                                            return@launch
+                                        }
+                                        EmotionSession(applicationContext, EmotionConsentKind.AGENT_CHAT, signedIn.storageKey).save(token)
                                         complete = true
                                     } catch (failure: SetupFailure) {
                                         error = when (failure.code) {
@@ -113,6 +140,8 @@ class ChatSetupActivity : ComponentActivity() {
                                         }
                                     } catch (_: IOException) {
                                         error = "无法连接本机配对，请重新打开设置后重试。"
+                                    } catch (_: SQLException) {
+                                        error = "无法读取本机账户。"
                                     } catch (_: GeneralSecurityException) {
                                         error = "无法验证连接或保存聊天凭据。"
                                     } catch (_: IllegalStateException) {

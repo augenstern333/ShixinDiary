@@ -23,7 +23,7 @@ import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private val diary by lazy { ViewModelProvider(this)[DiaryViewModel::class.java] }
+    private val account by lazy { ViewModelProvider(this)[AccountViewModel::class.java] }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val clear = android.graphics.Color.TRANSPARENT
@@ -31,12 +31,20 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(clear, clear),
             navigationBarStyle = SystemBarStyle.light(clear, clear)
         )
-        setContent { DiaryTheme { ShixinApp(diary) } }
+        setContent {
+            DiaryTheme {
+                val diary = account.diary
+                if (diary == null) AccountScreen(account)
+                else CompositionLocalProvider(LocalDiaryStorageKey provides diary.storageKey) {
+                    ShixinApp(diary, account)
+                }
+            }
+        }
     }
 
     override fun onStop() {
         super.onStop()
-        diary.flushDrafts()
+        account.diary?.flushDrafts()
     }
 }
 
@@ -49,7 +57,7 @@ private val tabs = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ShixinApp(vm: DiaryViewModel) {
+internal fun ShixinApp(vm: DiaryViewModel, account: AccountViewModel) {
     val screen = vm.screen
     val entries by vm.entries.collectAsState(initial = emptyList())
     val displayedEntries = remember(entries, vm.demoEntries) { entries.withDemoDiaries(vm.demoEntries) }
@@ -160,7 +168,7 @@ fun ShixinApp(vm: DiaryViewModel) {
                 Screen.DRAFTS -> DraftsScreen(vm, drafts)
                 Screen.EDIT -> EditorScreen(vm, toast)
                 Screen.SEARCH -> SearchScreen(vm)
-                Screen.CONSENT -> ConsentScreen(vm)
+                Screen.CONSENT -> ConsentScreen(vm, account)
                 Screen.DETAIL -> {
                     val entry = displayedEntries.firstOrNull { it.id == vm.detailId }
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {

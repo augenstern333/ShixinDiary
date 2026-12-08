@@ -194,14 +194,13 @@ internal class RoomDiaryRepository(
     }
 
     companion object {
-        private var instance: RoomDiaryRepository? = null
+        private val instances = mutableMapOf<String, RoomDiaryRepository>()
 
-        @Synchronized fun get(context: Context): RoomDiaryRepository = instance ?: run {
+        @Synchronized fun get(context: Context, storageKey: String = ""): RoomDiaryRepository = instances.getOrPut(storageKey) {
             val app = context.applicationContext
-            val db = Room.databaseBuilder(app, DiaryDatabase::class.java, "shixin-journal.db")
+            val db = Room.databaseBuilder(app, DiaryDatabase::class.java, accountStorageName("shixin-journal.db", storageKey))
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
-            RoomDiaryRepository(db, DiaryImages(app.contentResolver, File(app.filesDir, IMAGE_DIRECTORY)))
-                .also { instance = it }
+            RoomDiaryRepository(db, DiaryImages(app.contentResolver, diaryImageDirectory(app, storageKey)))
         }
     }
 }

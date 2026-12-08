@@ -154,7 +154,7 @@ private fun ChatBubble(text: String, own: Boolean) {
 }
 
 @Composable
-fun ConsentScreen(vm: DiaryViewModel) {
+internal fun ConsentScreen(vm: DiaryViewModel, account: AccountViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var localNetworkAllowed by remember { mutableStateOf(canReachLocalEmotionService(context)) }
     val localNetworkRequest = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -166,6 +166,7 @@ fun ConsentScreen(vm: DiaryViewModel) {
     var showConnections by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        AccountCard(account, vm)
         BackupCard(vm)
         PaperCard {
             Text("AI 功能", style = MaterialTheme.typography.titleMedium)

@@ -15,31 +15,32 @@ import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 
 internal object EmotionScheduling {
-    private fun name(id: String) = "emotion-$id"
+    private fun name(id: String, storageKey: String) = accountStorageName("emotion-$id", storageKey)
 
-    fun enqueue(context: Context, tasks: List<EmotionTask>) {
+    fun enqueue(context: Context, tasks: List<EmotionTask>, storageKey: String = "") {
         val manager = WorkManager.getInstance(context)
         tasks.forEach { task ->
             val work = OneTimeWorkRequestBuilder<EmotionWorker>()
-                .setInputData(workDataOf("task_id" to task.id))
+                .setInputData(workDataOf("task_id" to task.id, "storage_key" to storageKey))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setInitialDelay((task.nextAttempt - System.currentTimeMillis()).coerceAtLeast(0), TimeUnit.MILLISECONDS)
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
                 .build()
-            manager.enqueueUniqueWork(name(task.id), ExistingWorkPolicy.KEEP, work)
+            manager.enqueueUniqueWork(name(task.id, storageKey), ExistingWorkPolicy.KEEP, work)
         }
     }
 
-    fun cancel(context: Context, ids: List<String>) {
+    fun cancel(context: Context, ids: List<String>, storageKey: String = "") {
         val manager = WorkManager.getInstance(context)
-        ids.forEach { manager.cancelUniqueWork(name(it)) }
+        ids.forEach { manager.cancelUniqueWork(name(it, storageKey)) }
     }
 }
 
 class EmotionWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val id = inputData.getString("task_id") ?: return Result.failure()
-        val store = RoomDiaryRepository.get(applicationContext).emotions
+        val storageKey = inputData.getString("storage_key").orEmpty()
+        val store = RoomDiaryRepository.get(applicationContext, storageKey).emotions
         val request = when (val claim = store.claim(id, System.currentTimeMillis())) {
             is EmotionClaim.Ready -> claim.request
             EmotionClaim.Wait -> return Result.retry()
@@ -47,7 +48,8 @@ class EmotionWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         }
         try {
             if (!canReachLocalEmotionService(applicationContext)) throw EmotionHttpError("LOCAL_NETWORK_PERMISSION")
-            val token = EmotionSession(applicationContext).token() ?: throw EmotionHttpError("CREDENTIAL_MISSING")
+            val token = EmotionSession(applicationContext, storageKey = storageKey).token()
+                ?: throw EmotionHttpError("CREDENTIAL_MISSING")
             val result = EmotionClient(BuildConfig.EMOTION_API_URL).analyze(request, token) { send ->
                 store.withAuthorizedSend(request, send)
             }

@@ -1,6 +1,7 @@
 package cn.shixin.diary
 
 import android.content.ContentResolver
+import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
 import java.io.File
@@ -14,6 +15,9 @@ import kotlinx.coroutines.withContext
 internal data class ImageMetadata(val file: String, val mimeType: String, val width: Int, val height: Int)
 
 internal const val IMAGE_DIRECTORY = "diary-images"
+
+internal fun diaryImageDirectory(context: Context, storageKey: String) =
+    File(context.filesDir, accountStorageName(IMAGE_DIRECTORY, storageKey))
 
 internal class DiaryImages(private val resolver: ContentResolver, private val directory: File) {
     fun backupFile(name: String): File {

@@ -38,10 +38,10 @@ internal enum class OnlineFeature(val purpose: EmotionConsentKind, val title: St
         "允许小猫在 App 内偶尔邀请你分享开心的事，或在你心情不好时陪你聊聊。需要开启伙伴聊天和日记感知。")
 }
 
-class DiaryViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = RoomDiaryRepository.get(application)
-    private val session = EmotionSession(application)
-    private val chatSession = EmotionSession(application, EmotionConsentKind.AGENT_CHAT)
+class DiaryViewModel(application: Application, internal val storageKey: String) : AndroidViewModel(application) {
+    private val repository = RoomDiaryRepository.get(application, storageKey)
+    private val session = EmotionSession(application, storageKey = storageKey)
+    private val chatSession = EmotionSession(application, EmotionConsentKind.AGENT_CHAT, storageKey)
     private val chatStore = repository.partnerChat
     private val chatClient = ChatClient(BuildConfig.CHAT_API_URL)
     private val chatRecovery = viewModelScope.launch { reportFailure { chatStore.recoverInterrupted() } }
@@ -205,7 +205,9 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         private set
     internal var chatGreetingIntro by mutableStateOf<String?>(null)
         private set
-    private val partnerPreferences = application.getSharedPreferences("partner_home", android.content.Context.MODE_PRIVATE)
+    private val partnerPreferences = application.getSharedPreferences(
+        accountStorageName("partner_home", storageKey), android.content.Context.MODE_PRIVATE
+    )
     private var greetingJob: Job? = null
     private var cachedGreeting: Pair<String, String>? = null
     var chatText by mutableStateOf("")
@@ -338,14 +340,14 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun flushDrafts() {
+        viewModelScope.launch { reportFailure { saveDrafts() } }
+    }
+
+    internal suspend fun saveDrafts() {
         if (!ready) return
-        viewModelScope.launch {
-            reportFailure {
-                saves.withLock {
-                    persistQuick()
-                    persistEditor()
-                }
-            }
+        saves.withLock {
+            persistQuick()
+            persistEditor()
         }
     }
 
@@ -393,7 +395,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         val task = repository.emotions.active(id)
         repository.deleteEntry(id)
         onDeleted()
-        if (task != null) EmotionScheduling.cancel(getApplication<Application>(), listOf(task.id))
+        if (task != null) EmotionScheduling.cancel(getApplication<Application>(), listOf(task.id), storageKey)
     }
 
     fun deleteDraft(id: String) = write { repository.deleteDraft(id) }
@@ -465,7 +467,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         }
         val canceled = repository.emotions.setConsent(feature.purpose, allowed)
         if (feature == OnlineFeature.PARTNER_CARE && !allowed) carePrompt = null
-        if (canceled.isNotEmpty()) EmotionScheduling.cancel(getApplication<Application>(), canceled)
+        if (canceled.isNotEmpty()) EmotionScheduling.cancel(getApplication<Application>(), canceled, storageKey)
         if (feature == OnlineFeature.EMOTION && allowed) scheduleEmotion()
     }
 
@@ -514,7 +516,7 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun scheduleEmotion() {
         try {
-            EmotionScheduling.enqueue(getApplication<Application>(), repository.emotions.active())
+            EmotionScheduling.enqueue(getApplication<Application>(), repository.emotions.active(), storageKey)
         } catch (_: IllegalStateException) {
             storageError = "分析任务已保存，将在下次打开应用时恢复。"
         }

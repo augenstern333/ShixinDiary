@@ -30,8 +30,12 @@ internal fun needsLocalEmotionPermission() = BuildConfig.DEBUG && Build.VERSION.
 internal fun canReachLocalEmotionService(context: Context): Boolean =
     !needsLocalEmotionPermission() || context.checkSelfPermission(LOCAL_EMOTION_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
-internal class EmotionSession(context: Context, purpose: EmotionConsentKind = EmotionConsentKind.EMOTION) {
-    private val name = if (purpose == EmotionConsentKind.AGENT_CHAT) "chat_session" else "emotion_session"
+internal class EmotionSession(
+    context: Context,
+    purpose: EmotionConsentKind = EmotionConsentKind.EMOTION,
+    storageKey: String = ""
+) {
+    private val name = accountStorageName(if (purpose == EmotionConsentKind.AGENT_CHAT) "chat_session" else "emotion_session", storageKey)
     private val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
     private val alias = "shixin_$name"
     val configured: Boolean get() = prefs.contains("encrypted_token")
