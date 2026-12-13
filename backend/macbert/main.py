@@ -24,6 +24,7 @@ MAX_BODY_BYTES = 131_072
 class DiaryRequest(BaseModel):
     text: Annotated[str, StringConstraints(strict=True, min_length=1)]
 
+    # 纯空白也视作无效正文，FastAPI 会把请求校验错误返回为 HTTP 422。
     @field_validator("text")
     @classmethod
     def reject_whitespace(cls, text: str) -> str:
@@ -61,6 +62,7 @@ class LimitPredictionBody:
             await self.app(scope, receive, send)
             return
 
+        # 在 JSON 解析前按收到的字节数限长。通过校验后把正文交给 FastAPI。
         body = bytearray()
         while True:
             message = await receive()
@@ -89,6 +91,7 @@ class LimitPredictionBody:
 def create_app(model_dir: Path = Path("release/model"), device: str | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        # 启动时从部署目录加载一份 MacBERT 权重和分词器，各请求复用这一份模型。
         app.state.predictor = await run_in_threadpool(EmotionPredictor, model_dir, device)
         app.state.slots = asyncio.Semaphore(MAX_CONCURRENT)
         yield
@@ -115,11 +118,12 @@ def create_app(model_dir: Path = Path("release/model"), device: str | None = Non
     )
     async def predict_emotion(diary: DiaryRequest, request: Request):
         slots = request.app.state.slots
-        # Uncontended acquire does not yield. Reject rather than queue once all slots are held.
+        # 推理名额用完时立即返回 503。名额充足时，获取信号量会立即完成。
         if slots.locked():
             return JSONResponse({"error": "MODEL_BUSY"}, 503, headers={"Retry-After": "2"})
         async with slots:
             predictor = request.app.state.predictor
+            # 把同步推理交给线程池，事件循环仍可接收请求和响应健康检查。
             return await run_in_threadpool(predictor.predict, diary.text)
 
     return app
@@ -134,6 +138,7 @@ def main():
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--device", choices=["cpu", "cuda"])
     args = parser.parse_args()
+    # 服务只监听电脑的回环地址。单工作进程避免重复加载模型权重。
     uvicorn.run(create_app(args.model, args.device), host="127.0.0.1", port=args.port, workers=1)
 
 
