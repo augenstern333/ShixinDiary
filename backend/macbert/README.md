@@ -15,4 +15,6 @@ python -m pip install -r backend/macbert/requirements.txt
 
 默认 App API 在电脑的 `127.0.0.1:18101`，模型服务在 `127.0.0.1:18110`。USB 联调时为启动器加 `-DeviceSerial <adb devices 中的序列号>`，手机端的 `http://127.0.0.1:18001` 会转发到电脑的 18101。访问 `http://127.0.0.1:18101/api/v1/health` 应看到 `emotion_diary_abstain_v1`。
 
+MacBERT 服务使用 FastAPI。启动后在浏览器打开 http://127.0.0.1:18110/docs，展开 POST /v1/emotion/predict 并输入带 text 字段的 JSON。模型服务接受最多 10 个同时在途的推理请求，超出时返回 503 MODEL_BUSY。若 18110 仍由旧模型进程占用，可用启动器的 -ModelPort 和 -ApiPort 启动一套新端口，再访问相应模型端口的 /docs。
+
 原 72 条固定测试样本上答对 53 条。边界集的 24 条乱码及无关问题中，正确拒识 23 条。36 条含蓄情绪日记中，判对 21 条，误拒 1 条。模型包内含评估报告及边界对比。

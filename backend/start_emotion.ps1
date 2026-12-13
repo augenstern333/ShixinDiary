@@ -45,10 +45,10 @@ function Ensure-ShixinService([int]$Port, [string]$Health, [string]$Field, [stri
 }
 
 $modelUrl = "http://127.0.0.1:$ModelPort"
-$worker = Join-Path $PSScriptRoot 'macbert\serve.py'
+$worker = Join-Path $PSScriptRoot 'macbert\main.py'
 $modelArgs = '-B "{0}" --model "{1}" --device cpu --port {2}' -f $worker, $model, $ModelPort
 $apiArgs = '-B backend/emotion_api.py --port {0} --model-url {1} --model-version {2} --local-session' -f $ApiPort, $modelUrl, $version
-Ensure-ShixinService $ModelPort "$modelUrl/health" 'model_version' $modelArgs 'abstain-model'
+Ensure-ShixinService $ModelPort "$modelUrl/api/v1/health" 'model_version' $modelArgs 'abstain-model'
 Ensure-ShixinService $ApiPort "http://127.0.0.1:$ApiPort/api/v1/health" 'emotion_model' $apiArgs 'abstain-api'
 
 if ($DeviceSerial) {

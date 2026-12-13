@@ -130,7 +130,7 @@ def load_local_session(path):
 
 class EmotionApi:
     def __init__(self, session_token, predict, health=None, ttl_seconds=7200, requests_per_minute=30,
-                 model_version=MODEL_ID):
+                 model_version=MODEL_ID, max_inflight=10):
         if isinstance(session_token, LocalSession):
             self.token_digest = session_token.digest
             self.expires_at = session_token.expires_at
@@ -143,6 +143,7 @@ class EmotionApi:
         self.health = health
         self.model_version = model_version
         self.requests_per_minute = requests_per_minute
+        self.max_inflight = max_inflight
         self.recent = deque()
         self.cache = {}
         self.inflight = set()
@@ -176,7 +177,7 @@ class EmotionApi:
                 return output
             while self.recent and now - self.recent[0] >= 60:
                 self.recent.popleft()
-            if key in self.inflight or len(self.inflight) >= 2:
+            if key in self.inflight or len(self.inflight) >= self.max_inflight:
                 raise ApiError(503, "MODEL_BUSY", 2)
             if len(self.recent) >= self.requests_per_minute:
                 raise ApiError(429, "RATE_LIMITED", math.ceil(60 - (now - self.recent[0])))
@@ -213,6 +214,14 @@ class ModelService:
                     raise ValueError
                 return json.loads(reply)
         except HTTPError as error:
+            if error.code == 503 and path == "/v1/emotion/predict":
+                with error:
+                    try:
+                        failure = json.loads(error.read(MAX_RESPONSE + 1))
+                    except (OSError, ValueError):
+                        failure = None
+                if isinstance(failure, dict) and failure.get("error") == "MODEL_BUSY":
+                    raise ApiError(503, "MODEL_BUSY", 2) from None
             if error.code == 413:
                 raise ApiError(413, "BODY_TOO_LARGE") from None
             raise ApiError(502, "MODEL_UNAVAILABLE") from None
