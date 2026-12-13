@@ -73,6 +73,7 @@ internal data class ReviewRecords(
     val sampleCount: Int get() = entries.count(Entry::isSample)
     val recordedDayCount: Int get() = entries.map(Entry::date).toSet().size
 
+    // 总篇数按条计数，记录天数按日期去重。手选心情和情绪分析结果分别汇总。
     fun moodSummary(records: List<Entry> = entries): ReviewMoodSummary {
         val moods = records.mapNotNull(Entry::mood)
         return ReviewMoodSummary(moods.groupingBy { it }.eachCount(), records.size - moods.size)

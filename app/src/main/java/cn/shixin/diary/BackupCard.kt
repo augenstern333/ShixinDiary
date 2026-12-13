@@ -11,6 +11,7 @@ import java.time.LocalDate
 
 @Composable
 internal fun BackupCard(vm: DiaryViewModel) {
+    // 由系统文件选择器提供备份 ZIP 的写入位置，后续交给 ViewModel 导出。
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         uri?.let(vm::exportBackup)
     }

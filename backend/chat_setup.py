@@ -70,6 +70,7 @@ def setup_server(pairing, ssl_context, port=SETUP_PORT):
             pass
 
         def do_POST(self):
+            # 模拟器调试页 ChatSetupActivity 请求 /pair，配对完成后手机保存项目聊天凭据。
             try:
                 if self.path != "/pair":
                     raise ApiError(404, "NOT_FOUND")

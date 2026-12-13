@@ -10,6 +10,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 internal object ServiceConnection {
+    // 设置页的检测连接按钮调用这里，分别 POST 到情绪或聊天的 connection 接口。
     suspend fun check(baseUrl: String, token: String?, chat: Boolean): String = withContext(Dispatchers.IO) {
         if (baseUrl.isBlank()) return@withContext "安装包尚未配置服务地址。"
         if (token == null) return@withContext "尚未保存${if (chat) "聊天" else "情绪分析"}凭据。"

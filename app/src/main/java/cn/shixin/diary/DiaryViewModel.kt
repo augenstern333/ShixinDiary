@@ -329,6 +329,7 @@ class DiaryViewModel(application: Application, internal val storageKey: String) 
         }
     }
 
+    // 把当前编辑内容和新选照片一起交给仓库，成功后用已保存的草稿刷新编辑区。
     fun addPhotos(uris: List<Uri>) {
         if (uris.isEmpty()) return
         write {
@@ -367,6 +368,7 @@ class DiaryViewModel(application: Application, internal val storageKey: String) 
         }
     }
 
+    // 先保存编辑内容。正式发布时再生成日记记录，并触发后台分析调度。
     fun saveEditor(asDraft: Boolean, onSaved: (String) -> Unit) = write {
         val draft = activeDraft ?: return@write
         if (!input.hasContent) return@write
@@ -616,6 +618,7 @@ class DiaryViewModel(application: Application, internal val storageKey: String) 
         open(Screen.CHAT)
     }
 
+    // 点击发送后先准备本地消息，再让 ChatClient 发请求。失败的消息仍可在原记录上重试。
     fun sendChat() {
         val message = chatText.trim()
         if (message.isEmpty()) return
@@ -633,6 +636,7 @@ class DiaryViewModel(application: Application, internal val storageKey: String) 
 
     fun retryChat(id: String) = submitChat { chatStore.retry(id) }
 
+    // 先检查授权并准备本地消息，再发送请求。只有完整的回复才标记为成功。
     private fun submitChat(prepare: suspend () -> ChatTurn?) {
         if (chatSending || !ready) return
         val granted = consentState.value.any { it.purpose == EmotionConsentKind.AGENT_CHAT.key && it.granted }

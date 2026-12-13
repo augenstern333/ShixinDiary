@@ -37,6 +37,7 @@ internal object EmotionScheduling {
 }
 
 class EmotionWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    // WorkManager 在后台领取待处理任务。获取分析结果后交回 EmotionStore，临时失败按策略重试。
     override suspend fun doWork(): Result {
         val id = inputData.getString("task_id") ?: return Result.failure()
         val storageKey = inputData.getString("storage_key").orEmpty()

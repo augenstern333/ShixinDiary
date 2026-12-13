@@ -84,6 +84,7 @@ fun ChatScreen(vm: DiaryViewModel) {
                 item(key = "opening-greeting") { ChatBubble("你好呀。今天有什么想说的？", own = false) }
             }
         }
+        // 聊天输入区的发送事件在这里交给 ViewModel，消息与回复状态由界面观察。
         PartnerComposer(vm, Modifier.padding(top = 4.dp, bottom = 8.dp), onSend = {
             followLatest = true
             vm.sendChat()

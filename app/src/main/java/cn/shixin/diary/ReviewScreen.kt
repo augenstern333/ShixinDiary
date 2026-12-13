@@ -56,6 +56,7 @@ fun ReviewScreen(vm: DiaryViewModel, entries: List<Entry>, bottomPadding: Dp) {
     val today = LocalDate.now()
     val from = if (month) today.withDayOfMonth(1).plusMonths(periodOffset.toLong())
         else today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).plusWeeks(periodOffset.toLong())
+    // 范围包含周期起始日、不包含下一周或下一月首日。前端只统计这个范围内的本地记录。
     val until = if (month) from.plusMonths(1) else from.plusWeeks(1)
     val review = remember(entries, vm.demoEntries, from, until, onlyPersonal) {
         selectReviewRecords(entries, vm.demoEntries, from, until, onlyPersonal)

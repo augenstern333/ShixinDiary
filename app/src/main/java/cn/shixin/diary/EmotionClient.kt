@@ -102,6 +102,8 @@ internal class EmotionClient(private val baseUrl: String) {
             .toString().toByteArray(Charsets.UTF_8)
         if (payload.size > 128 * 1024 + 512) throw EmotionHttpError("BODY_TOO_LARGE")
 
+        // 这里向项目情绪接口发送请求，正文和任务标识在请求体里。
+        // 正式日记发布或手动重试后，由 EmotionWorker 调到这里，把正文和任务标识送给 Python 后端。
         val connection = URL("$baseUrl/api/v1/analysis/emotion").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"

@@ -222,6 +222,7 @@ class ModelService:
             raise ApiError(502, "MODEL_UNAVAILABLE") from None
 
     def predict(self, text):
+        # 将已通过项目接口校验的日记正文交给本机模型服务。
         return self.call("/v1/emotion/predict", {"text": text})
 
     def health(self):
@@ -258,6 +259,7 @@ def make_server(host, port, api):
                 self.reply(503, {"error": "MODEL_UNAVAILABLE"})
 
         def do_POST(self):
+            # EmotionClient 调用 analysis/emotion；设置页调用 analysis/connection；启动检查走 GET /api/v1/health。
             try:
                 if self.path not in (PATH, "/api/v1/analysis/connection"):
                     raise ApiError(404, "NOT_FOUND")
@@ -295,6 +297,7 @@ def make_server(host, port, api):
 
 
 def main():
+    # USB 真机联调可用项目外的 D:\models\ShixinDiary\Start-ShixinEmotion.ps1 启动接口和 MacBERT。
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument("--model-url", default=os.environ.get("MACBERT_INTERNAL_BASE_URL", "http://127.0.0.1:8000"))

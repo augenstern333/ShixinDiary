@@ -20,6 +20,7 @@ internal fun EmotionTrendCard(entries: List<Entry>, outcomes: Map<String, Emotio
     from: LocalDate, until: LocalDate, vm: DiaryViewModel) {
     var selected by remember(from, until) { mutableStateOf<LocalDate?>(null) }
     val dates = remember(from, until) { List(ChronoUnit.DAYS.between(from, until).toInt()) { from.plusDays(it.toLong()) } }
+    // 把日记按日期分组，组内逐篇按有效情绪累计。点图表日期取出该组日记。
     val groups = remember(entries) { entries.groupBy(Entry::date) }
     val colors = listOf(Color(0xFFF6C667), Color(0xFFBDCD92), Color(0xFFA7A8CC), Line)
     val bars = remember(entries, outcomes, from, until) {

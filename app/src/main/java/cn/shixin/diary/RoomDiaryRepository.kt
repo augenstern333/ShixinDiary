@@ -60,6 +60,7 @@ internal class RoomDiaryRepository(
 
     suspend fun saveDraft(draft: Draft) = mutate { writeDraft(draft) }
 
+    // 把相册照片复制成应用私有附件，再保存草稿和附件关联。
     suspend fun addPhotos(draft: Draft, selected: List<Uri>): Draft {
         return writes.withLock {
             val images = draft.input.images.toMutableList()
@@ -144,6 +145,7 @@ internal class RoomDiaryRepository(
         dao.putMedia(assets)
     }
 
+    // 在发布事务中写入正式日记，并将草稿的图片和标签关联到日记。
     private suspend fun publishStored(draftId: String): Entry? {
         val draft = dao.draft(draftId) ?: return null
         val body = draft.row.body.trim()

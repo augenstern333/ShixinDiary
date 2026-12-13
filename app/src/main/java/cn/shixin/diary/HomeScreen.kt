@@ -98,6 +98,7 @@ fun HomeScreen(
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1f))
+                    // 首页快捷保存交给 ViewModel，先写入本地日记，再安排可能的情绪分析。
                     PrimaryButton("保存日记", onClick = { vm.saveQuick(onSaved) }, enabled = vm.quick.isNotBlank() && !vm.busy)
                 }
             }

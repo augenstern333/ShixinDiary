@@ -183,6 +183,7 @@ internal interface DiaryDao {
     version = 4,
     exportSchema = true
 )
+// Room 管理手机本地 SQLite。diaries 保存正式日记，diary_drafts 保存草稿，media_assets 保存图片文件引用。真机和模拟器数据各自独立。
 internal abstract class DiaryDatabase : RoomDatabase() {
     abstract fun dao(): DiaryDao
     abstract fun emotionDao(): EmotionDao

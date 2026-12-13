@@ -28,6 +28,7 @@ fun EditorScreen(vm: DiaryViewModel, onSaved: (String) -> Unit) {
     val form = vm.input
     var showExtras by rememberSaveable { mutableStateOf(form.mood != null || form.images.isNotEmpty() || form.tags.isNotEmpty()) }
     var tagText by remember { mutableStateOf("") }
+    // 系统照片选择器最多返回六个 Uri，后续由 ViewModel 导入手机私有目录。
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(6)) { uris ->
         vm.addPhotos(uris)
     }

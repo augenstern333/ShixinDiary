@@ -25,6 +25,8 @@ internal class ChatClient(private val baseUrl: String) {
         onPartial: suspend (String) -> Unit = {},
         authorize: suspend (suspend () -> Unit) -> Boolean
     ): ChatReply? = suspendCancellableCoroutine { continuation ->
+        // 手机请求项目后端。服务器调用 DeepSeek，并通过事件流返回逐段回复。
+        // 调用链：SupportingScreens 的发送按钮 → DiaryViewModel.sendChat → 此处 POST。手机使用项目聊天凭据，后端使用 DeepSeek Key。
         val connection = URL("$baseUrl/api/v1/agent/chat").openConnection() as HttpURLConnection
         continuation.invokeOnCancellation {
             Dispatchers.IO.dispatch(EmptyCoroutineContext) { connection.disconnect() }

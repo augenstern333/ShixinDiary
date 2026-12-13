@@ -202,6 +202,7 @@ class DeepSeek:
             raise ApiError(503, "SERVICE_UNAVAILABLE") from None
 
     def stream(self, messages, on_delta):
+        # 读取 DeepSeek 的增量回复，并用回调把片段转发给手机。
         if not self.key:
             raise ApiError(503, "PROVIDER_AUTH_REQUIRED")
         body = dict(model=self.model_id, messages=messages, stream=True,
@@ -319,6 +320,7 @@ def make_chat_server(port, api):
                 self.reply(404, {"error_code": "NOT_FOUND"})
 
         def do_POST(self):
+            # ChatClient 调用 agent/chat；设置页调用 agent/connection；启动检查走 GET agent/health。
             request_id = None
             streaming = False
             try:
@@ -375,6 +377,8 @@ def make_chat_server(port, api):
 
 
 def main():
+    # backend/start_chat.ps1 可启动聊天后端。此前的 USB 真机脚本在 D:\models\ShixinDiary\Start-ShixinChat.ps1。
+    # DeepSeek Key 由启动环境提供，服务器调用 /chat/completions 并流式转发回复。
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8002)
     parser.add_argument("--timeout", type=int, choices=range(1, 56), default=35, metavar="1–55")

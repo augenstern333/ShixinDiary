@@ -108,6 +108,7 @@ internal class AccountStore(private val database: AccountDatabase) {
         }
     }
 
+    // 在手机本地查找账号并校验密码。账号对应的存储标识用于选择日记数据。
     suspend fun login(username: String, password: String): AccountProfile {
         val name = username.trim().lowercase(Locale.ROOT)
         if (!usernamePattern.matches(username.trim()) || password.length !in 1..128) {

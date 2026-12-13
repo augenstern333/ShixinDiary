@@ -33,6 +33,8 @@ internal class DiaryImages(private val resolver: ContentResolver, private val di
         if (!target.exists()) file.copyTo(target)
     }
 
+    // 通过系统提供的 Uri 读取照片，按文件内容的 SHA-256 命名，同一内容复用已有文件。
+    // 添加照片会把相册文件复制到应用私有目录。图片本身不随情绪分析或聊天请求发送。
     suspend fun copy(uri: Uri): ImageMetadata = withContext(Dispatchers.IO) {
         if (!directory.exists() && !directory.mkdirs()) throw IOException("Cannot create image directory")
         val staging = File(directory, UUID.randomUUID().toString() + ".tmp")
