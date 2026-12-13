@@ -42,6 +42,8 @@ M1-A 的日记、自动草稿、图片、标签和搜索继续使用 Room 本地
 
 M1-B 通过项目 App API 使用组员交付的 `emotion_diary_v1` MacBERT 模型。日记保存后，WorkManager 按授权调度整篇分析。用户可修正主情绪、标记无明显情绪或撤销纠正。周/月回顾独立统计模型结果和手选心情。
 
+16 类拒识模型的启动步骤见 [MacBERT 部署说明](backend/macbert/README.md)。
+
 1. 解压 [模型发布包](https://github.com/augenstern333/ShixinDiary/releases/tag/emotion_diary_v1)，按包内说明准备 Python 3.10 和依赖。在模型目录运行 `python serve.py --device cpu --port 8000`。
 2. 在另一 PowerShell 窗口从本仓库根目录启动 App API。首次使用或需要换发时，生成一次 30 天的本机联调凭据并复制到剪贴板。
 
