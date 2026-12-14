@@ -1,0 +1,77 @@
+{
+  "model_version": "emotion_diary_abstain_v1",
+  "sha256": {
+    "subject-contrast.tsv": "b45c19999f0bf293b4ae81890d7e2a788ce6f0fd1fd0f90ddaa95114d9bfdc07",
+    "training-additions.tsv": "64d2476eb24ca5fa5300fc9014b8e55dbb4f4358ac86adc0eae26a06b2efb729",
+    "subject-rejection-train.tsv": "013dd4a503077d760c8aaa10ff0479efd875a5ca41fbeb24fce1b9a193647404",
+    "model.safetensors": "3ad2c49a4e21c40e292847ec758477f334656de0ffe4c36ab66c9c3eb91394b0"
+  },
+  "environment": {
+    "python": "3.13.1",
+    "torch": "2.14.0+cpu",
+    "transformers": "4.56.2",
+    "device": "cpu",
+    "batch_size": 8
+  },
+  "case_counts": {
+    "train": 112,
+    "validation": 56,
+    "test": 56,
+    "training_with_rehearsal": 178
+  },
+  "training_label_counts": {
+    "joy": 7,
+    "no_clear_emotion": 68,
+    "anger": 7,
+    "satisfaction": 7,
+    "anticipation": 7,
+    "guilt": 7,
+    "being_moved": 7,
+    "loneliness": 7,
+    "affection": 7,
+    "sadness": 7,
+    "calm": 7,
+    "anxiety": 7,
+    "hurt_unfairness": 7,
+    "surprise": 7,
+    "confusion": 7,
+    "uncertain": 12
+  },
+  "max_training_tokens": 55,
+  "reference_files_checked_for_exact_overlap": 16,
+  "seed": 20261214,
+  "learning_rate": 1e-05,
+  "baseline_dev_correct": 22,
+  "dev_samples": 40,
+  "best_epoch": 3,
+  "history": [
+    {
+      "epoch": 1,
+      "loss": 1.5634941627149996,
+      "dev_correct": 19,
+      "validation_correct": 46,
+      "validation_groups_all_correct": 7
+    },
+    {
+      "epoch": 2,
+      "loss": 0.8076572787502537,
+      "dev_correct": 23,
+      "validation_correct": 50,
+      "validation_groups_all_correct": 8
+    },
+    {
+      "epoch": 3,
+      "loss": 0.4033069170039633,
+      "dev_correct": 24,
+      "validation_correct": 56,
+      "validation_groups_all_correct": 14
+    },
+    {
+      "epoch": 4,
+      "loss": 0.2989677427255589,
+      "dev_correct": 24,
+      "validation_correct": 56,
+      "validation_groups_all_correct": 14
+    }
+  ]
+}

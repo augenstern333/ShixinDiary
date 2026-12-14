@@ -6,15 +6,18 @@ import json
 from pathlib import Path
 import sys
 
+EXPERIMENT = Path(__file__).resolve().parent
+sys.path.insert(0, str(EXPERIMENT.parent))
+
 from evaluate_robustness import (
     ABSTAIN_LABELS, HERE, NO_CLEAR, ROOT, UNCERTAIN, Case, EmotionPredictor,
     evaluate, meaning_change_cases, normalize, read_rows, sha256, summarize, write_json,
 )
 
 
-SUBJECTS = HERE / "subject-contrast.tsv"
+SUBJECTS = EXPERIMENT / "data/subject-contrast.tsv"
 REHEARSAL = HERE / "training-additions.tsv"
-REJECTION = HERE / "subject-rejection-train.tsv"
+REJECTION = EXPERIMENT / "data/subject-rejection-train.tsv"
 FIXTURES = ROOT / "app/src/test/resources"
 SPLITS = {"train": 2, "validation": 1, "test": 1}
 VARIANTS = ("author_emotion", "other_person", "negated_only", "different_author_emotion")
@@ -107,6 +110,14 @@ def benchmark(args, model, groups, provenance):
     write_json(args.output, report)
 
 
+def save_checkpoint(predictor, source, destination):
+    predictor.model.save_pretrained(destination)
+    predictor.tokenizer.save_pretrained(destination)
+    write_json(destination / "inference.json",
+               dict(predictor.config, model_version="emotion_diary_subject_v1"))
+    (destination / "labels.json").write_bytes((source / "labels.json").read_bytes())
+
+
 def train(args, model, groups, features, provenance):
     import torch
     from torch.utils.data import DataLoader
@@ -138,7 +149,7 @@ def train(args, model, groups, features, provenance):
         running_loss = 0.0
         for batch in loader:
             optimizer.zero_grad(set_to_none=True)
-            loss = model.model(**batch.to("cuda")).loss
+            loss = model.model(**batch.to(model.device)).loss
             if not torch.isfinite(loss):
                 raise RuntimeError(f"Non-finite loss in epoch {epoch}")
             loss.backward()
@@ -159,10 +170,9 @@ def train(args, model, groups, features, provenance):
         if best is None or key > best:
             best = key
             best_epoch = epoch
-            model.model.save_pretrained(checkpoint)
-            model.tokenizer.save_pretrained(checkpoint)
-            write_json(checkpoint / "inference.json", dict(model.config, model_version="emotion_diary_subject_v1"))
-            (checkpoint / "labels.json").write_bytes((args.model / "labels.json").read_bytes())
+            save_checkpoint(model, args.model, checkpoint)
+        if epoch == args.epochs and best_epoch != epoch:
+            save_checkpoint(model, args.model, output / "model-final")
         write_json(output / "training.json", {
             **provenance, "seed": SEED, "learning_rate": args.learning_rate, "baseline_dev_correct": baseline_dev,
             "dev_samples": len(dev), "best_epoch": best_epoch, "history": history,
@@ -177,6 +187,8 @@ def main():
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--epochs", type=int, default=4)
     parser.add_argument("--learning-rate", type=float, default=1e-5)
+    parser.add_argument("--device", choices=("cpu", "cuda"),
+                        help="Defaults to CUDA for training and CPU for checks and benchmarks")
     args = parser.parse_args()
     if args.batch_size < 1 or args.epochs < 1 or not 0 < args.learning_rate < 1:
         parser.error("Batch size, epochs and learning rate must be positive and learning rate must be below 1")
@@ -190,12 +202,13 @@ def main():
     from transformers import DataCollatorWithPadding
 
     training = args.action == "train"
-    if training and not torch.cuda.is_available():
-        parser.error("Training requires a CUDA-enabled PyTorch environment and visible CUDA GPU")
+    device = args.device or ("cuda" if training else "cpu")
+    if device == "cuda" and not torch.cuda.is_available():
+        parser.error("CUDA requires a CUDA-enabled PyTorch environment and a visible GPU. Use --device cpu for CPU.")
     torch.set_num_threads(4)
     torch.manual_seed(SEED)
     groups, train_cases, references = load_cases()
-    model = EmotionPredictor(args.model, "cuda" if training else "cpu")
+    model = EmotionPredictor(args.model, device)
     if not model.config.get("learned_abstention"):
         parser.error("A 16-label checkpoint with learned abstention is required")
     if not (args.model / "labels.json").is_file():
@@ -219,12 +232,12 @@ def main():
     elif training:
         train(args, model, groups, features, provenance)
     else:
-        batch = DataCollatorWithPadding(model.tokenizer)([features[0], features[1], features[-1]])
+        batch = DataCollatorWithPadding(model.tokenizer)([features[0], features[1], features[-1]]).to(model.device)
         with torch.inference_mode():
             result = model.model(**batch)
         if result.logits.shape != (3, len(ABSTAIN_LABELS)) or not torch.isfinite(result.loss):
             raise RuntimeError("The checkpoint could not score a labeled batch")
-        print("Labeled CPU batch passed the forward and loss checks.")
+        print(f"Labeled {model.device.upper()} batch passed the forward and loss checks.")
 
 
 if __name__ == "__main__":
