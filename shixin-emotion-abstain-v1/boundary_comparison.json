@@ -1,0 +1,68 @@
+{
+  "published_15": {
+    "emotion": {
+      "samples": 36,
+      "correct": 16,
+      "rejects": 10
+    },
+    "garbled": {
+      "samples": 12,
+      "correct": 11,
+      "rejects": 11
+    },
+    "neutral": {
+      "samples": 12,
+      "correct": 12,
+      "rejects": 0
+    },
+    "unrelated": {
+      "samples": 12,
+      "correct": 8,
+      "rejects": 8
+    }
+  },
+  "merged_15": {
+    "emotion": {
+      "samples": 36,
+      "correct": 18,
+      "rejects": 9
+    },
+    "garbled": {
+      "samples": 12,
+      "correct": 10,
+      "rejects": 10
+    },
+    "neutral": {
+      "samples": 12,
+      "correct": 11,
+      "rejects": 1
+    },
+    "unrelated": {
+      "samples": 12,
+      "correct": 7,
+      "rejects": 7
+    }
+  },
+  "abstain_16": {
+    "emotion": {
+      "samples": 36,
+      "correct": 21,
+      "rejects": 1
+    },
+    "garbled": {
+      "samples": 12,
+      "correct": 11,
+      "rejects": 11
+    },
+    "neutral": {
+      "samples": 12,
+      "correct": 11,
+      "rejects": 1
+    },
+    "unrelated": {
+      "samples": 12,
+      "correct": 12,
+      "rejects": 12
+    }
+  }
+}

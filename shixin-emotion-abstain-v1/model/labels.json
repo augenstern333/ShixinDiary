@@ -1,0 +1,82 @@
+[
+  {
+    "id": 0,
+    "code": "joy",
+    "display_name": "喜悦"
+  },
+  {
+    "id": 1,
+    "code": "satisfaction",
+    "display_name": "满足"
+  },
+  {
+    "id": 2,
+    "code": "anticipation",
+    "display_name": "期待"
+  },
+  {
+    "id": 3,
+    "code": "being_moved",
+    "display_name": "感动"
+  },
+  {
+    "id": 4,
+    "code": "affection",
+    "display_name": "喜爱"
+  },
+  {
+    "id": 5,
+    "code": "calm",
+    "display_name": "平静"
+  },
+  {
+    "id": 6,
+    "code": "sadness",
+    "display_name": "悲伤"
+  },
+  {
+    "id": 7,
+    "code": "anxiety",
+    "display_name": "焦虑"
+  },
+  {
+    "id": 8,
+    "code": "anger",
+    "display_name": "愤怒"
+  },
+  {
+    "id": 9,
+    "code": "hurt_unfairness",
+    "display_name": "委屈"
+  },
+  {
+    "id": 10,
+    "code": "loneliness",
+    "display_name": "孤独"
+  },
+  {
+    "id": 11,
+    "code": "guilt",
+    "display_name": "内疚"
+  },
+  {
+    "id": 12,
+    "code": "surprise",
+    "display_name": "惊讶"
+  },
+  {
+    "id": 13,
+    "code": "confusion",
+    "display_name": "困惑／迷茫"
+  },
+  {
+    "id": 14,
+    "code": "no_clear_emotion",
+    "display_name": "未识别到明显情绪"
+  },
+  {
+    "id": 15,
+    "code": "uncertain",
+    "display_name": "暂时无法判断"
+  }
+]

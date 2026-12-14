@@ -1,0 +1,67 @@
+# id	domain	label	text
+W01	work	joy	流水线的那台旧机终于恢复生产了。听到它重新响起来，我冲进休息间把这个好消息告诉每个人。
+W02	work	satisfaction	我把工单里的编号逐条对过，交接时同事只看这一页就接上了。收工前翻回去再看一遍，我对这次的整理很满意。
+W03	work	anticipation	明天第一次跟着师傅去看钟楼机芯，我把手套都摆在鞋边了，真想快点到早上。
+W04	work	being_moved	凌晨出诊回来，我的保温杯旁放着一张纸条，说知道我没来得及喝水，值班的人特地留了温水。读到最后一行我眼睛就热了。
+W05	work	affection	单位的旧印章盒有个磨白的角，摸起来很温润。每次换柜子我都把它带上，实在舍不得换个新的。
+W06	work	calm	清晨还没人来借书，我推着小车慢慢过了一遍书架。听着车轮轻响，心里很安稳。
+W07	work	sadness	临时展今天撤掉了，墙上只留着几个钉孔。那面墙陪了我一整个冬天，回家后想起来又哭了一会儿。
+W08	work	anxiety	早上要给一车易碎标本办理交接，我睡前把可能漏掉的环节想了又想，心跳一直慢不下来。
+W09	work	anger	对方趁我值夜班把刚修好的零件往地上一扔，还说反正有人能重做。我越想越火，回来重重拍了一下桌子。
+W10	work	hurt_unfairness	点货记录明明是我按要求交的，会上却只批我没做事，连记录都没看。一路上我都咽不下这口委屈。
+W11	work	loneliness	工棚撤走后，晚班只剩我守着仓门。休息时我习惯性朝对面椅子说句话，才想起现在一个搭话的人都没有。
+W12	work	guilt	我明明答应接班前帮他关水阀，却只顾着赶车，把他留在漏水的仓库收拾。想到是我失约，心里很过意不去。
+W13	work	surprise	修复墙纸时，刮刀底下突然露出一排百年前的手写日期。我停在梯子上愣了好一会儿，完全没料到。
+W14	work	confusion	甲班让我把温度记在交班前，乙班说交班后才算数。两套表都盖了章，我看完更不知道该照哪一套了。
+W15	work	no_clear_emotion	冷库今天登记入库四箱，甲区两箱，乙区两箱。钥匙交回了二号柜。
+W16	work	uncertain	怎样标定扭矩扳手？请给出校准步骤和所需砝码。
+C01	community	joy	小区空地上的流动放映车真的来了！幕布撑起来那一刻我拉着邻居往前跑，坐下了还在笑。
+C02	community	satisfaction	轮椅坡道铺完，我推着装满物资的小车试了个来回，接缝没颠一下。我擦擦手，觉得这些天算是做成了一件事。
+C03	community	anticipation	第一次去帮忙标记候鸟，名单今天已经贴出来了。我把望远镜靠在门边，盼着周末快些来。
+C04	community	being_moved	换药时手没空，摊主一直记得我上周买的菜，连重的那袋都送到门口才悄悄走。那会儿我喉咙发紧，说了好几声谢谢。
+C05	community	affection	巷口那只缺半截耳朵的猫又抢了我的纸箱。我最喜欢它走之前还回头看我那一下，这个小家伙真招人喜欢。
+C06	community	calm	在公共花圃擦完长凳后我坐了十分钟，听雨滴敲塑料苗盆。那十分钟里心里很静。
+C07	community	sadness	老浴室拆掉的消息贴在路口，我摸着父亲留下的那枚柜子牌走回家，晚饭也没吃几口，坐着掉眼泪。
+C08	community	anxiety	今晚轮到我第一个敲门做入户登记，演练的三句开场白背熟了，走到楼梯口手心还是湿了。
+C09	community	anger	刚擦掉的公益栏涂鸦又被那人当着面画回去了，他还朝我扔笔。我当时一下就火了。
+C10	community	hurt_unfairness	大家没领到菜却来责怪我私藏，库房的签收单分明能作证。听到他们这样说我，回屋后眼泪怎么也停不下来。
+C11	community	loneliness	晚饭后我照旧下楼坐在榕树下，旁边几个人各自聊着近况，我一句都接不上。直到回屋也没个人叫我的名字。
+C12	community	guilt	邻居出门前托我喂鱼，我把这事忘得一干二净。看到少了一条，想到是我没守约，就觉得特别对不起她。
+C13	community	surprise	原以为社区只是来抄表，门一开居然是许久没见的外公拎着一个瓜。我站在门口半天没反应过来。
+C14	community	confusion	门口挂红牌写着停止投放，群里的公告却说红牌当天照常收。我拎着袋子原地转了一圈，还是不知道该往哪儿走。
+C15	community	no_clear_emotion	社区活动室本周三更换灯管，旧灯管装进蓝桶，借用表已移到前台。
+C16	community	uncertain	离地铁口三百米的店面按面积怎么核算租金？有没有通用公式？
+D01	digital	joy	丢失的合唱录音从备份里恢复了，一按播放就听到大家齐声走调。我耳机都没戴稳，开心得绕着椅子跑了一圈。
+D02	digital	satisfaction	把几万张图按拍摄时间重新排好，抽查时每张都能点开，终于达到了我想要的效果，我很满意。
+D03	digital	anticipation	给爷爷扫描的底片今晚刚上传，下周就能看修复版了。我忍不住又点开订单看了一遍进度，盼着通知亮起来。
+D04	digital	being_moved	发现朋友给我所有的语音都配了字幕，她说怕我在公交上不方便听。我看着一页页的时间轴，鼻子有点酸。
+D05	digital	affection	原来手机里那个用像素画的小海豹还有一份备份！它眯着眼鼓腮的样子我百看不厌，还是把它放回桌面。
+D06	digital	calm	我关了弹窗，慢慢描了一张电子地图。笔尖画过浅灰色小路时，脑子里的杂音也一点点散下去了。
+D07	digital	sadness	旧答录机留下的唯一一段爷爷笑声坏掉了。我试着读了好多遍都只剩电流声，后来抱着机器哭了半天。
+D08	digital	anxiety	明天线上面试，我把摄像头断线后的预案写到了第三条还是睡不着，一遍遍想自己会不会没法开口。
+D09	digital	anger	有人把我发的插画截掉签名拿去卖，被提醒后还说是他亲手画的。我回来越想越火，发了很久的脾气。
+D10	digital	hurt_unfairness	展示时署名表漏了我，我补发了每一次修订记录，结果还被说成抢功。看着这些话，心里憋屈得慌。
+D11	digital	loneliness	把语音房开着，头像灰了一整晚。我想找个能聊五分钟的人，最后只听见主机风扇的声响。
+D12	digital	guilt	我没问过表妹就把她写的信截图发到群里，看见她退群才明白自己做错了。现在特别后悔，想跟她说声对不起。
+D13	digital	surprise	一直以为那块磁盘是空的，插上后竟跳出一段我出生前的录像，我一下睁大了眼睛，连暂停都忘了点。
+D14	digital	confusion	两个同步工具各说自己的文件是最新的，连最后修改时间都一样，内容却对不上。我来回比较，还是不知道该保留哪一份。
+D15	digital	no_clear_emotion	同步日志显示传输了六个文件，其中两份是图像。备份目录仍在存储卡根目录。
+D16	digital	uncertain	qzp7 ◇◇ 010001 wrtq ++ /? ░░
+U01	unrelated	uncertain	请把圆柱体积公式转换成输入半径和高度的 Excel 表达式。
+U02	unrelated	uncertain	请列出藏红花和红花在植物科属上的区别。
+U03	unrelated	uncertain	档案纸 A3 和 A4 分别是多少毫米？只输出尺寸。
+U04	unrelated	uncertain	根据屋面宽度和排水坡度，怎么换算每米落差？
+U05	unrelated	uncertain	聚四氟乙烯密封带应该按顺时针还是逆时针缠绕？
+U06	unrelated	uncertain	帮我把摄氏八十五度转换成华氏度，保留两位小数。
+G01	garbled	uncertain	◫ ◩ ◫ ▱ ▤ 00 7% ◩ yzv
+G02	garbled	uncertain	中丿𠀀 乺#q 乁aa_8〆乆 
+G03	garbled	uncertain	ｂｘ９ ɸɸ fvtp｜＝？→ⅷ∆
+G04	garbled	uncertain	00ff 0000 f0..?? /// --- b5 cd 0x
+G05	garbled	uncertain	（＠ｚ*｜~　）¤※＊〓〓
+G06	garbled	uncertain	⠝⠴⠬ ▛▝▞ ºþ 112⊥ ⊚⊚
+N01	neutral	no_clear_emotion	九点十三分登记电表读数，下午把登记表传到了共享目录。
+N02	neutral	no_clear_emotion	从三号站坐了四站到图书馆。还书以后在一楼打印了两页。
+N03	neutral	no_clear_emotion	楼下通知张贴到周五。扫码点开的是本月的水费明细。
+N04	neutral	no_clear_emotion	今天把书包里的药盒换到了左侧袋，外袋留给门卡和纸巾。
+N05	neutral	no_clear_emotion	第一把钥匙开南门，第二把开库房。下班时我把它们挂回墙上。
+N06	neutral	no_clear_emotion	今天上传了十五秒的食材视频，文件名里写了日期和餐次。

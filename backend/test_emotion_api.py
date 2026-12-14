@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import secrets
@@ -70,6 +71,34 @@ class EmotionApiTest(unittest.TestCase):
         self.api.requests_per_minute = 1
         self.assertEqual(200, self.post(self.token)[0])
         self.assertEqual(429, self.post(self.token, request_id=str(uuid.uuid4()))[0])
+
+    def test_busy_request_can_retry_after_inflight_slot_is_released(self):
+        started = threading.Event()
+        release = threading.Event()
+        predict = self.api.predict
+
+        def slow_predict(text):
+            started.set()
+            if not release.wait(5):
+                raise AssertionError("Test did not release the inflight request")
+            return predict(text)
+
+        self.api.predict = slow_predict
+        self.api.max_inflight = 1
+        waiting_id = str(uuid.uuid4())
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            first = executor.submit(self.post, self.token)
+            try:
+                self.assertTrue(started.wait(5))
+                self.assertEqual(
+                    (503, {"error": "MODEL_BUSY"}),
+                    self.post(self.token, request_id=waiting_id),
+                )
+            finally:
+                release.set()
+            self.assertEqual(200, first.result(timeout=5)[0])
+        self.assertEqual(200, self.post(self.token, request_id=waiting_id)[0])
+        self.assertEqual([self.text, self.text], self.calls)
 
     def test_connection_accepts_the_configured_bilingual_version(self):
         version = "emotion_diary_en_zh_v1"

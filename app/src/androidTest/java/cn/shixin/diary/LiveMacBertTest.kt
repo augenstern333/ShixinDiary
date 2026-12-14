@@ -15,8 +15,10 @@ import org.junit.runner.RunWith
 class LiveMacBertTest {
     @Test
     fun authenticatedWorkerWritesRealMacBertAndReviewUsesCorrection() = runBlocking<Unit> {
-        val token = InstrumentationRegistry.getArguments().getString("loopbackSession")
+        val arguments = InstrumentationRegistry.getArguments()
+        val token = arguments.getString("loopbackSession")
         assumeTrue("Requires an explicitly supplied local integration session", token != null)
+        val modelVersion = arguments.getString("loopbackModelVersion") ?: EMOTION_MODEL_ID
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertTrue("Grant the debug app local network access before running this test", canReachLocalEmotionService(context))
         val repository = RoomDiaryRepository.get(context)
@@ -45,7 +47,7 @@ class LiveMacBertTest {
             assertEquals("predicted", result.inferenceStatus)
             assertEquals("joy", result.primaryEmotion)
             val original = store.history(entry.id).first().single()
-            assertEquals(EMOTION_MODEL_ID, original.modelVersion)
+            assertEquals(modelVersion, original.modelVersion)
             assertEquals(entry.contentHash, original.contentHash)
             assertTrue(store.correct(entry.id, entry.contentVersion, entry.contentHash, CorrectionKind.SET_EMOTION, EmotionLabel.ANTICIPATION))
             assertEquals(mapOf("期待" to 1), listOf(entry).emotionBuckets(store.overview().first()))

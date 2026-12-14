@@ -1,0 +1,7 @@
+{
+  "model_version": "emotion_diary_abstain_v1",
+  "window_tokens": 160,
+  "overlap_tokens": 32,
+  "learned_abstention": true,
+  "min_margin": 0.05
+}

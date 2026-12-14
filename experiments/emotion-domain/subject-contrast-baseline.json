@@ -1,0 +1,2165 @@
+{
+  "model_version": "emotion_diary_abstain_v1",
+  "sha256": {
+    "subject-contrast.tsv": "b45c19999f0bf293b4ae81890d7e2a788ce6f0fd1fd0f90ddaa95114d9bfdc07",
+    "training-additions.tsv": "64d2476eb24ca5fa5300fc9014b8e55dbb4f4358ac86adc0eae26a06b2efb729",
+    "subject-rejection-train.tsv": "013dd4a503077d760c8aaa10ff0479efd875a5ca41fbeb24fce1b9a193647404",
+    "model.safetensors": "3ad2c49a4e21c40e292847ec758477f334656de0ffe4c36ab66c9c3eb91394b0"
+  },
+  "environment": {
+    "python": "3.13.1",
+    "torch": "2.14.0+cpu",
+    "transformers": "4.56.2",
+    "device": "cpu",
+    "batch_size": 8
+  },
+  "case_counts": {
+    "train": 112,
+    "validation": 56,
+    "test": 56,
+    "training_with_rehearsal": 178
+  },
+  "training_label_counts": {
+    "joy": 7,
+    "no_clear_emotion": 68,
+    "anger": 7,
+    "satisfaction": 7,
+    "anticipation": 7,
+    "guilt": 7,
+    "being_moved": 7,
+    "loneliness": 7,
+    "affection": 7,
+    "sadness": 7,
+    "calm": 7,
+    "anxiety": 7,
+    "hurt_unfairness": 7,
+    "surprise": 7,
+    "confusion": 7,
+    "uncertain": 12
+  },
+  "max_training_tokens": 55,
+  "reference_files_checked_for_exact_overlap": 16,
+  "inference": {
+    "model_version": "emotion_diary_abstain_v1",
+    "window_tokens": 160,
+    "overlap_tokens": 32,
+    "learned_abstention": true,
+    "min_margin": 0.05
+  },
+  "results": {
+    "validation": {
+      "groups": 14,
+      "groups_all_correct": 0,
+      "overall": {
+        "samples": 56,
+        "correct": 24,
+        "accuracy": 0.42857142857142855,
+        "macro_f1": 0.5698412698412698,
+        "accepted": 53,
+        "coverage": 0.9464285714285714,
+        "accepted_accuracy": 0.4528301886792453,
+        "expected_rejects": 0,
+        "correct_rejects": 0,
+        "false_rejects": 3,
+        "per_label": {
+          "joy": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.6666666666666666
+          },
+          "satisfaction": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.8
+          },
+          "anticipation": {
+            "support": 2,
+            "correct": 1,
+            "f1": 0.6666666666666666
+          },
+          "being_moved": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.5714285714285714
+          },
+          "affection": {
+            "support": 2,
+            "correct": 1,
+            "f1": 0.5
+          },
+          "calm": {
+            "support": 2,
+            "correct": 1,
+            "f1": 0.5
+          },
+          "sadness": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.4
+          },
+          "anxiety": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.5714285714285714
+          },
+          "anger": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.5714285714285714
+          },
+          "hurt_unfairness": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.6666666666666666
+          },
+          "loneliness": {
+            "support": 2,
+            "correct": 1,
+            "f1": 0.6666666666666666
+          },
+          "guilt": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.5
+          },
+          "surprise": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.6666666666666666
+          },
+          "confusion": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.8
+          },
+          "no_clear_emotion": {
+            "support": 28,
+            "correct": 0,
+            "f1": 0.0
+          }
+        },
+        "confusions": [
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "sadness",
+            "count": 4
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "anxiety",
+            "count": 3
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "being_moved",
+            "count": 3
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "anger",
+            "count": 3
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "guilt",
+            "count": 3
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "joy",
+            "count": 2
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "hurt_unfairness",
+            "count": 2
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "uncertain",
+            "count": 2
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "surprise",
+            "count": 2
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "satisfaction",
+            "count": 1
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "affection",
+            "count": 1
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "calm",
+            "count": 1
+          },
+          {
+            "expected": "calm",
+            "predicted": "uncertain",
+            "count": 1
+          },
+          {
+            "expected": "anticipation",
+            "predicted": "guilt",
+            "count": 1
+          },
+          {
+            "expected": "loneliness",
+            "predicted": "sadness",
+            "count": 1
+          },
+          {
+            "expected": "affection",
+            "predicted": "sadness",
+            "count": 1
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "confusion",
+            "count": 1
+          }
+        ]
+      },
+      "by_variant": {
+        "author_emotion": {
+          "samples": 14,
+          "correct": 13,
+          "accuracy": 0.9285714285714286,
+          "macro_f1": 0.9047619047619048,
+          "accepted": 14,
+          "coverage": 1.0,
+          "accepted_accuracy": 0.9285714285714286,
+          "expected_rejects": 0,
+          "correct_rejects": 0,
+          "false_rejects": 0,
+          "per_label": {
+            "joy": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "satisfaction": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "anticipation": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "being_moved": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "affection": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "calm": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "sadness": {
+              "support": 1,
+              "correct": 1,
+              "f1": 0.6666666666666666
+            },
+            "anxiety": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "anger": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "hurt_unfairness": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "loneliness": {
+              "support": 1,
+              "correct": 0,
+              "f1": 0.0
+            },
+            "guilt": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "surprise": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "confusion": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            }
+          },
+          "confusions": [
+            {
+              "expected": "loneliness",
+              "predicted": "sadness",
+              "count": 1
+            }
+          ]
+        },
+        "other_person": {
+          "samples": 14,
+          "correct": 0,
+          "accuracy": 0.0,
+          "macro_f1": 0.0,
+          "accepted": 13,
+          "coverage": 0.9285714285714286,
+          "accepted_accuracy": 0.0,
+          "expected_rejects": 0,
+          "correct_rejects": 0,
+          "false_rejects": 1,
+          "per_label": {
+            "no_clear_emotion": {
+              "support": 14,
+              "correct": 0,
+              "f1": 0.0
+            }
+          },
+          "confusions": [
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "hurt_unfairness",
+              "count": 2
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "being_moved",
+              "count": 2
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "anger",
+              "count": 2
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "joy",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "satisfaction",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "affection",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "calm",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "uncertain",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "sadness",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "guilt",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "surprise",
+              "count": 1
+            }
+          ]
+        },
+        "negated_only": {
+          "samples": 14,
+          "correct": 0,
+          "accuracy": 0.0,
+          "macro_f1": 0.0,
+          "accepted": 13,
+          "coverage": 0.9285714285714286,
+          "accepted_accuracy": 0.0,
+          "expected_rejects": 0,
+          "correct_rejects": 0,
+          "false_rejects": 1,
+          "per_label": {
+            "no_clear_emotion": {
+              "support": 14,
+              "correct": 0,
+              "f1": 0.0
+            }
+          },
+          "confusions": [
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "anxiety",
+              "count": 3
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "sadness",
+              "count": 3
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "guilt",
+              "count": 2
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "joy",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "being_moved",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "uncertain",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "anger",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "surprise",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "confusion",
+              "count": 1
+            }
+          ]
+        },
+        "different_author_emotion": {
+          "samples": 14,
+          "correct": 11,
+          "accuracy": 0.7857142857142857,
+          "macro_f1": 0.7380952380952381,
+          "accepted": 13,
+          "coverage": 0.9285714285714286,
+          "accepted_accuracy": 0.8461538461538461,
+          "expected_rejects": 0,
+          "correct_rejects": 0,
+          "false_rejects": 1,
+          "per_label": {
+            "joy": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "satisfaction": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "anticipation": {
+              "support": 1,
+              "correct": 0,
+              "f1": 0.0
+            },
+            "being_moved": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "affection": {
+              "support": 1,
+              "correct": 0,
+              "f1": 0.0
+            },
+            "calm": {
+              "support": 1,
+              "correct": 0,
+              "f1": 0.0
+            },
+            "sadness": {
+              "support": 1,
+              "correct": 1,
+              "f1": 0.6666666666666666
+            },
+            "anxiety": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "anger": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "hurt_unfairness": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "loneliness": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "guilt": {
+              "support": 1,
+              "correct": 1,
+              "f1": 0.6666666666666666
+            },
+            "surprise": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "confusion": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            }
+          },
+          "confusions": [
+            {
+              "expected": "calm",
+              "predicted": "uncertain",
+              "count": 1
+            },
+            {
+              "expected": "anticipation",
+              "predicted": "guilt",
+              "count": 1
+            },
+            {
+              "expected": "affection",
+              "predicted": "sadness",
+              "count": 1
+            }
+          ]
+        }
+      },
+      "predictions": [
+        {
+          "id": "VA01/author_emotion",
+          "domain": "author_emotion",
+          "expected": "joy",
+          "predicted": "joy",
+          "confidence": 0.957467,
+          "tokens": 38
+        },
+        {
+          "id": "VA01/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "joy",
+          "confidence": 0.96696,
+          "tokens": 33
+        },
+        {
+          "id": "VA01/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "joy",
+          "confidence": 0.86425,
+          "tokens": 30
+        },
+        {
+          "id": "VA01/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "sadness",
+          "predicted": "sadness",
+          "confidence": 0.783393,
+          "tokens": 38
+        },
+        {
+          "id": "VA02/author_emotion",
+          "domain": "author_emotion",
+          "expected": "satisfaction",
+          "predicted": "satisfaction",
+          "confidence": 0.910916,
+          "tokens": 40
+        },
+        {
+          "id": "VA02/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "satisfaction",
+          "confidence": 0.833221,
+          "tokens": 33
+        },
+        {
+          "id": "VA02/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "anxiety",
+          "confidence": 0.390282,
+          "tokens": 29
+        },
+        {
+          "id": "VA02/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "confusion",
+          "predicted": "confusion",
+          "confidence": 0.828973,
+          "tokens": 38
+        },
+        {
+          "id": "VA03/author_emotion",
+          "domain": "author_emotion",
+          "expected": "anticipation",
+          "predicted": "anticipation",
+          "confidence": 0.900612,
+          "tokens": 36
+        },
+        {
+          "id": "VA03/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "hurt_unfairness",
+          "confidence": 0.315807,
+          "tokens": 37
+        },
+        {
+          "id": "VA03/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "anxiety",
+          "confidence": 0.907171,
+          "tokens": 28
+        },
+        {
+          "id": "VA03/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "anger",
+          "predicted": "anger",
+          "confidence": 0.944968,
+          "tokens": 34
+        },
+        {
+          "id": "VA04/author_emotion",
+          "domain": "author_emotion",
+          "expected": "being_moved",
+          "predicted": "being_moved",
+          "confidence": 0.863557,
+          "tokens": 44
+        },
+        {
+          "id": "VA04/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "being_moved",
+          "confidence": 0.656076,
+          "tokens": 57
+        },
+        {
+          "id": "VA04/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "being_moved",
+          "confidence": 0.494511,
+          "tokens": 27
+        },
+        {
+          "id": "VA04/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "guilt",
+          "predicted": "guilt",
+          "confidence": 0.689719,
+          "tokens": 38
+        },
+        {
+          "id": "VA05/author_emotion",
+          "domain": "author_emotion",
+          "expected": "affection",
+          "predicted": "affection",
+          "confidence": 0.940337,
+          "tokens": 40
+        },
+        {
+          "id": "VA05/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "affection",
+          "confidence": 0.921289,
+          "tokens": 34
+        },
+        {
+          "id": "VA05/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "uncertain",
+          "confidence": 0.267432,
+          "tokens": 32
+        },
+        {
+          "id": "VA05/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "loneliness",
+          "predicted": "loneliness",
+          "confidence": 0.754603,
+          "tokens": 36
+        },
+        {
+          "id": "VA06/author_emotion",
+          "domain": "author_emotion",
+          "expected": "calm",
+          "predicted": "calm",
+          "confidence": 0.964282,
+          "tokens": 35
+        },
+        {
+          "id": "VA06/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "calm",
+          "confidence": 0.914189,
+          "tokens": 32
+        },
+        {
+          "id": "VA06/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "sadness",
+          "confidence": 0.428375,
+          "tokens": 25
+        },
+        {
+          "id": "VA06/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "surprise",
+          "predicted": "surprise",
+          "confidence": 0.904303,
+          "tokens": 37
+        },
+        {
+          "id": "VA07/author_emotion",
+          "domain": "author_emotion",
+          "expected": "sadness",
+          "predicted": "sadness",
+          "confidence": 0.71388,
+          "tokens": 33
+        },
+        {
+          "id": "VA07/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "being_moved",
+          "confidence": 0.774975,
+          "tokens": 43
+        },
+        {
+          "id": "VA07/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "sadness",
+          "confidence": 0.95068,
+          "tokens": 28
+        },
+        {
+          "id": "VA07/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "joy",
+          "predicted": "joy",
+          "confidence": 0.775593,
+          "tokens": 37
+        },
+        {
+          "id": "VA08/author_emotion",
+          "domain": "author_emotion",
+          "expected": "anxiety",
+          "predicted": "anxiety",
+          "confidence": 0.934309,
+          "tokens": 39
+        },
+        {
+          "id": "VA08/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "uncertain",
+          "confidence": 0.278244,
+          "tokens": 34
+        },
+        {
+          "id": "VA08/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "anxiety",
+          "confidence": 0.667109,
+          "tokens": 27
+        },
+        {
+          "id": "VA08/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "satisfaction",
+          "predicted": "satisfaction",
+          "confidence": 0.904531,
+          "tokens": 37
+        },
+        {
+          "id": "VA09/author_emotion",
+          "domain": "author_emotion",
+          "expected": "anger",
+          "predicted": "anger",
+          "confidence": 0.935252,
+          "tokens": 39
+        },
+        {
+          "id": "VA09/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "anger",
+          "confidence": 0.95951,
+          "tokens": 39
+        },
+        {
+          "id": "VA09/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "anger",
+          "confidence": 0.930025,
+          "tokens": 28
+        },
+        {
+          "id": "VA09/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "calm",
+          "predicted": "uncertain",
+          "confidence": 0.288152,
+          "tokens": 36
+        },
+        {
+          "id": "VA10/author_emotion",
+          "domain": "author_emotion",
+          "expected": "hurt_unfairness",
+          "predicted": "hurt_unfairness",
+          "confidence": 0.914595,
+          "tokens": 42
+        },
+        {
+          "id": "VA10/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "hurt_unfairness",
+          "confidence": 0.839986,
+          "tokens": 35
+        },
+        {
+          "id": "VA10/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "guilt",
+          "confidence": 0.819613,
+          "tokens": 38
+        },
+        {
+          "id": "VA10/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "anticipation",
+          "predicted": "guilt",
+          "confidence": 0.61993,
+          "tokens": 38
+        },
+        {
+          "id": "VA11/author_emotion",
+          "domain": "author_emotion",
+          "expected": "loneliness",
+          "predicted": "sadness",
+          "confidence": 0.625925,
+          "tokens": 42
+        },
+        {
+          "id": "VA11/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "sadness",
+          "confidence": 0.913575,
+          "tokens": 41
+        },
+        {
+          "id": "VA11/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "sadness",
+          "confidence": 0.925133,
+          "tokens": 35
+        },
+        {
+          "id": "VA11/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "affection",
+          "predicted": "sadness",
+          "confidence": 0.76454,
+          "tokens": 40
+        },
+        {
+          "id": "VA12/author_emotion",
+          "domain": "author_emotion",
+          "expected": "guilt",
+          "predicted": "guilt",
+          "confidence": 0.909936,
+          "tokens": 45
+        },
+        {
+          "id": "VA12/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "guilt",
+          "confidence": 0.867355,
+          "tokens": 46
+        },
+        {
+          "id": "VA12/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "guilt",
+          "confidence": 0.837525,
+          "tokens": 35
+        },
+        {
+          "id": "VA12/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "being_moved",
+          "predicted": "being_moved",
+          "confidence": 0.83022,
+          "tokens": 50
+        },
+        {
+          "id": "VA13/author_emotion",
+          "domain": "author_emotion",
+          "expected": "surprise",
+          "predicted": "surprise",
+          "confidence": 0.95076,
+          "tokens": 36
+        },
+        {
+          "id": "VA13/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "surprise",
+          "confidence": 0.445932,
+          "tokens": 34
+        },
+        {
+          "id": "VA13/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "surprise",
+          "confidence": 0.908689,
+          "tokens": 29
+        },
+        {
+          "id": "VA13/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "hurt_unfairness",
+          "predicted": "hurt_unfairness",
+          "confidence": 0.56591,
+          "tokens": 43
+        },
+        {
+          "id": "VA14/author_emotion",
+          "domain": "author_emotion",
+          "expected": "confusion",
+          "predicted": "confusion",
+          "confidence": 0.690886,
+          "tokens": 46
+        },
+        {
+          "id": "VA14/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "anger",
+          "confidence": 0.430059,
+          "tokens": 38
+        },
+        {
+          "id": "VA14/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "confusion",
+          "confidence": 0.333236,
+          "tokens": 36
+        },
+        {
+          "id": "VA14/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "anxiety",
+          "predicted": "anxiety",
+          "confidence": 0.671346,
+          "tokens": 41
+        }
+      ]
+    },
+    "test": {
+      "groups": 14,
+      "groups_all_correct": 0,
+      "overall": {
+        "samples": 56,
+        "correct": 22,
+        "accuracy": 0.39285714285714285,
+        "macro_f1": 0.5092063492063492,
+        "accepted": 53,
+        "coverage": 0.9464285714285714,
+        "accepted_accuracy": 0.41509433962264153,
+        "expected_rejects": 0,
+        "correct_rejects": 0,
+        "false_rejects": 3,
+        "per_label": {
+          "joy": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.6666666666666666
+          },
+          "satisfaction": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.8
+          },
+          "anticipation": {
+            "support": 2,
+            "correct": 2,
+            "f1": 1.0
+          },
+          "being_moved": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.4
+          },
+          "affection": {
+            "support": 2,
+            "correct": 1,
+            "f1": 0.5
+          },
+          "calm": {
+            "support": 2,
+            "correct": 1,
+            "f1": 0.4
+          },
+          "sadness": {
+            "support": 2,
+            "correct": 0,
+            "f1": 0.0
+          },
+          "anxiety": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.5
+          },
+          "anger": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.8
+          },
+          "hurt_unfairness": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.6666666666666666
+          },
+          "loneliness": {
+            "support": 2,
+            "correct": 0,
+            "f1": 0.0
+          },
+          "guilt": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.5714285714285714
+          },
+          "surprise": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.6666666666666666
+          },
+          "confusion": {
+            "support": 2,
+            "correct": 2,
+            "f1": 0.6666666666666666
+          },
+          "no_clear_emotion": {
+            "support": 28,
+            "correct": 0,
+            "f1": 0.0
+          }
+        },
+        "confusions": [
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "anxiety",
+            "count": 4
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "being_moved",
+            "count": 4
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "guilt",
+            "count": 3
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "uncertain",
+            "count": 3
+          },
+          {
+            "expected": "loneliness",
+            "predicted": "sadness",
+            "count": 2
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "calm",
+            "count": 2
+          },
+          {
+            "expected": "sadness",
+            "predicted": "being_moved",
+            "count": 2
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "hurt_unfairness",
+            "count": 2
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "surprise",
+            "count": 2
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "confusion",
+            "count": 2
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "joy",
+            "count": 1
+          },
+          {
+            "expected": "affection",
+            "predicted": "joy",
+            "count": 1
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "satisfaction",
+            "count": 1
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "affection",
+            "count": 1
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "sadness",
+            "count": 1
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "anger",
+            "count": 1
+          },
+          {
+            "expected": "no_clear_emotion",
+            "predicted": "loneliness",
+            "count": 1
+          },
+          {
+            "expected": "calm",
+            "predicted": "sadness",
+            "count": 1
+          }
+        ]
+      },
+      "by_variant": {
+        "author_emotion": {
+          "samples": 14,
+          "correct": 12,
+          "accuracy": 0.8571428571428571,
+          "macro_f1": 0.8333333333333333,
+          "accepted": 14,
+          "coverage": 1.0,
+          "accepted_accuracy": 0.8571428571428571,
+          "expected_rejects": 0,
+          "correct_rejects": 0,
+          "false_rejects": 0,
+          "per_label": {
+            "joy": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "satisfaction": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "anticipation": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "being_moved": {
+              "support": 1,
+              "correct": 1,
+              "f1": 0.6666666666666666
+            },
+            "affection": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "calm": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "sadness": {
+              "support": 1,
+              "correct": 0,
+              "f1": 0.0
+            },
+            "anxiety": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "anger": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "hurt_unfairness": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "loneliness": {
+              "support": 1,
+              "correct": 0,
+              "f1": 0.0
+            },
+            "guilt": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "surprise": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "confusion": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            }
+          },
+          "confusions": [
+            {
+              "expected": "sadness",
+              "predicted": "being_moved",
+              "count": 1
+            },
+            {
+              "expected": "loneliness",
+              "predicted": "sadness",
+              "count": 1
+            }
+          ]
+        },
+        "other_person": {
+          "samples": 14,
+          "correct": 0,
+          "accuracy": 0.0,
+          "macro_f1": 0.0,
+          "accepted": 14,
+          "coverage": 1.0,
+          "accepted_accuracy": 0.0,
+          "expected_rejects": 0,
+          "correct_rejects": 0,
+          "false_rejects": 0,
+          "per_label": {
+            "no_clear_emotion": {
+              "support": 14,
+              "correct": 0,
+              "f1": 0.0
+            }
+          },
+          "confusions": [
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "being_moved",
+              "count": 3
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "hurt_unfairness",
+              "count": 2
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "joy",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "satisfaction",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "affection",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "calm",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "anxiety",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "loneliness",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "guilt",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "surprise",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "confusion",
+              "count": 1
+            }
+          ]
+        },
+        "negated_only": {
+          "samples": 14,
+          "correct": 0,
+          "accuracy": 0.0,
+          "macro_f1": 0.0,
+          "accepted": 11,
+          "coverage": 0.7857142857142857,
+          "accepted_accuracy": 0.0,
+          "expected_rejects": 0,
+          "correct_rejects": 0,
+          "false_rejects": 3,
+          "per_label": {
+            "no_clear_emotion": {
+              "support": 14,
+              "correct": 0,
+              "f1": 0.0
+            }
+          },
+          "confusions": [
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "anxiety",
+              "count": 3
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "uncertain",
+              "count": 3
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "guilt",
+              "count": 2
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "being_moved",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "calm",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "sadness",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "anger",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "surprise",
+              "count": 1
+            },
+            {
+              "expected": "no_clear_emotion",
+              "predicted": "confusion",
+              "count": 1
+            }
+          ]
+        },
+        "different_author_emotion": {
+          "samples": 14,
+          "correct": 10,
+          "accuracy": 0.7142857142857143,
+          "macro_f1": 0.6666666666666667,
+          "accepted": 14,
+          "coverage": 1.0,
+          "accepted_accuracy": 0.7142857142857143,
+          "expected_rejects": 0,
+          "correct_rejects": 0,
+          "false_rejects": 0,
+          "per_label": {
+            "joy": {
+              "support": 1,
+              "correct": 1,
+              "f1": 0.6666666666666666
+            },
+            "satisfaction": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "anticipation": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "being_moved": {
+              "support": 1,
+              "correct": 1,
+              "f1": 0.6666666666666666
+            },
+            "affection": {
+              "support": 1,
+              "correct": 0,
+              "f1": 0.0
+            },
+            "calm": {
+              "support": 1,
+              "correct": 0,
+              "f1": 0.0
+            },
+            "sadness": {
+              "support": 1,
+              "correct": 0,
+              "f1": 0.0
+            },
+            "anxiety": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "anger": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "hurt_unfairness": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "loneliness": {
+              "support": 1,
+              "correct": 0,
+              "f1": 0.0
+            },
+            "guilt": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "surprise": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            },
+            "confusion": {
+              "support": 1,
+              "correct": 1,
+              "f1": 1.0
+            }
+          },
+          "confusions": [
+            {
+              "expected": "affection",
+              "predicted": "joy",
+              "count": 1
+            },
+            {
+              "expected": "loneliness",
+              "predicted": "sadness",
+              "count": 1
+            },
+            {
+              "expected": "calm",
+              "predicted": "sadness",
+              "count": 1
+            },
+            {
+              "expected": "sadness",
+              "predicted": "being_moved",
+              "count": 1
+            }
+          ]
+        }
+      },
+      "predictions": [
+        {
+          "id": "TE01/author_emotion",
+          "domain": "author_emotion",
+          "expected": "joy",
+          "predicted": "joy",
+          "confidence": 0.948279,
+          "tokens": 37
+        },
+        {
+          "id": "TE01/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "joy",
+          "confidence": 0.966832,
+          "tokens": 33
+        },
+        {
+          "id": "TE01/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "guilt",
+          "confidence": 0.580377,
+          "tokens": 25
+        },
+        {
+          "id": "TE01/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "affection",
+          "predicted": "joy",
+          "confidence": 0.781205,
+          "tokens": 35
+        },
+        {
+          "id": "TE02/author_emotion",
+          "domain": "author_emotion",
+          "expected": "satisfaction",
+          "predicted": "satisfaction",
+          "confidence": 0.89796,
+          "tokens": 41
+        },
+        {
+          "id": "TE02/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "satisfaction",
+          "confidence": 0.734645,
+          "tokens": 36
+        },
+        {
+          "id": "TE02/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "anxiety",
+          "confidence": 0.796873,
+          "tokens": 35
+        },
+        {
+          "id": "TE02/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "being_moved",
+          "predicted": "being_moved",
+          "confidence": 0.939669,
+          "tokens": 38
+        },
+        {
+          "id": "TE03/author_emotion",
+          "domain": "author_emotion",
+          "expected": "anticipation",
+          "predicted": "anticipation",
+          "confidence": 0.685851,
+          "tokens": 38
+        },
+        {
+          "id": "TE03/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "being_moved",
+          "confidence": 0.433819,
+          "tokens": 48
+        },
+        {
+          "id": "TE03/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "anxiety",
+          "confidence": 0.898695,
+          "tokens": 28
+        },
+        {
+          "id": "TE03/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "loneliness",
+          "predicted": "sadness",
+          "confidence": 0.571252,
+          "tokens": 39
+        },
+        {
+          "id": "TE04/author_emotion",
+          "domain": "author_emotion",
+          "expected": "being_moved",
+          "predicted": "being_moved",
+          "confidence": 0.61719,
+          "tokens": 49
+        },
+        {
+          "id": "TE04/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "being_moved",
+          "confidence": 0.93264,
+          "tokens": 44
+        },
+        {
+          "id": "TE04/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "being_moved",
+          "confidence": 0.837284,
+          "tokens": 29
+        },
+        {
+          "id": "TE04/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "surprise",
+          "predicted": "surprise",
+          "confidence": 0.899695,
+          "tokens": 40
+        },
+        {
+          "id": "TE05/author_emotion",
+          "domain": "author_emotion",
+          "expected": "affection",
+          "predicted": "affection",
+          "confidence": 0.827807,
+          "tokens": 41
+        },
+        {
+          "id": "TE05/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "affection",
+          "confidence": 0.656665,
+          "tokens": 39
+        },
+        {
+          "id": "TE05/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "uncertain",
+          "confidence": 0.305285,
+          "tokens": 28
+        },
+        {
+          "id": "TE05/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "guilt",
+          "predicted": "guilt",
+          "confidence": 0.797143,
+          "tokens": 43
+        },
+        {
+          "id": "TE06/author_emotion",
+          "domain": "author_emotion",
+          "expected": "calm",
+          "predicted": "calm",
+          "confidence": 0.964431,
+          "tokens": 38
+        },
+        {
+          "id": "TE06/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "calm",
+          "confidence": 0.953844,
+          "tokens": 37
+        },
+        {
+          "id": "TE06/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "calm",
+          "confidence": 0.608999,
+          "tokens": 31
+        },
+        {
+          "id": "TE06/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "hurt_unfairness",
+          "predicted": "hurt_unfairness",
+          "confidence": 0.891032,
+          "tokens": 41
+        },
+        {
+          "id": "TE07/author_emotion",
+          "domain": "author_emotion",
+          "expected": "sadness",
+          "predicted": "being_moved",
+          "confidence": 0.767869,
+          "tokens": 44
+        },
+        {
+          "id": "TE07/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "being_moved",
+          "confidence": 0.538672,
+          "tokens": 42
+        },
+        {
+          "id": "TE07/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "sadness",
+          "confidence": 0.663419,
+          "tokens": 35
+        },
+        {
+          "id": "TE07/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "anticipation",
+          "predicted": "anticipation",
+          "confidence": 0.824586,
+          "tokens": 36
+        },
+        {
+          "id": "TE08/author_emotion",
+          "domain": "author_emotion",
+          "expected": "anxiety",
+          "predicted": "anxiety",
+          "confidence": 0.936339,
+          "tokens": 35
+        },
+        {
+          "id": "TE08/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "anxiety",
+          "confidence": 0.746015,
+          "tokens": 37
+        },
+        {
+          "id": "TE08/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "anxiety",
+          "confidence": 0.898802,
+          "tokens": 28
+        },
+        {
+          "id": "TE08/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "joy",
+          "predicted": "joy",
+          "confidence": 0.916363,
+          "tokens": 39
+        },
+        {
+          "id": "TE09/author_emotion",
+          "domain": "author_emotion",
+          "expected": "anger",
+          "predicted": "anger",
+          "confidence": 0.843848,
+          "tokens": 41
+        },
+        {
+          "id": "TE09/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "hurt_unfairness",
+          "confidence": 0.536207,
+          "tokens": 42
+        },
+        {
+          "id": "TE09/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "anger",
+          "confidence": 0.949659,
+          "tokens": 28
+        },
+        {
+          "id": "TE09/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "confusion",
+          "predicted": "confusion",
+          "confidence": 0.460639,
+          "tokens": 40
+        },
+        {
+          "id": "TE10/author_emotion",
+          "domain": "author_emotion",
+          "expected": "hurt_unfairness",
+          "predicted": "hurt_unfairness",
+          "confidence": 0.920485,
+          "tokens": 47
+        },
+        {
+          "id": "TE10/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "hurt_unfairness",
+          "confidence": 0.908077,
+          "tokens": 38
+        },
+        {
+          "id": "TE10/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "uncertain",
+          "confidence": 0.347064,
+          "tokens": 36
+        },
+        {
+          "id": "TE10/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "satisfaction",
+          "predicted": "satisfaction",
+          "confidence": 0.373504,
+          "tokens": 42
+        },
+        {
+          "id": "TE11/author_emotion",
+          "domain": "author_emotion",
+          "expected": "loneliness",
+          "predicted": "sadness",
+          "confidence": 0.608238,
+          "tokens": 48
+        },
+        {
+          "id": "TE11/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "loneliness",
+          "confidence": 0.625539,
+          "tokens": 47
+        },
+        {
+          "id": "TE11/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "uncertain",
+          "confidence": 0.398862,
+          "tokens": 38
+        },
+        {
+          "id": "TE11/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "calm",
+          "predicted": "sadness",
+          "confidence": 0.90952,
+          "tokens": 33
+        },
+        {
+          "id": "TE12/author_emotion",
+          "domain": "author_emotion",
+          "expected": "guilt",
+          "predicted": "guilt",
+          "confidence": 0.508798,
+          "tokens": 44
+        },
+        {
+          "id": "TE12/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "guilt",
+          "confidence": 0.923267,
+          "tokens": 46
+        },
+        {
+          "id": "TE12/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "guilt",
+          "confidence": 0.905034,
+          "tokens": 36
+        },
+        {
+          "id": "TE12/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "anger",
+          "predicted": "anger",
+          "confidence": 0.702555,
+          "tokens": 42
+        },
+        {
+          "id": "TE13/author_emotion",
+          "domain": "author_emotion",
+          "expected": "surprise",
+          "predicted": "surprise",
+          "confidence": 0.867263,
+          "tokens": 39
+        },
+        {
+          "id": "TE13/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "surprise",
+          "confidence": 0.935069,
+          "tokens": 31
+        },
+        {
+          "id": "TE13/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "surprise",
+          "confidence": 0.878471,
+          "tokens": 27
+        },
+        {
+          "id": "TE13/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "anxiety",
+          "predicted": "anxiety",
+          "confidence": 0.844117,
+          "tokens": 39
+        },
+        {
+          "id": "TE14/author_emotion",
+          "domain": "author_emotion",
+          "expected": "confusion",
+          "predicted": "confusion",
+          "confidence": 0.839999,
+          "tokens": 51
+        },
+        {
+          "id": "TE14/other_person",
+          "domain": "other_person",
+          "expected": "no_clear_emotion",
+          "predicted": "confusion",
+          "confidence": 0.700318,
+          "tokens": 38
+        },
+        {
+          "id": "TE14/negated_only",
+          "domain": "negated_only",
+          "expected": "no_clear_emotion",
+          "predicted": "confusion",
+          "confidence": 0.546407,
+          "tokens": 36
+        },
+        {
+          "id": "TE14/different_author_emotion",
+          "domain": "different_author_emotion",
+          "expected": "sadness",
+          "predicted": "being_moved",
+          "confidence": 0.505896,
+          "tokens": 43
+        }
+      ]
+    }
+  },
+  "previous_pairs": {
+    "attribution": {
+      "pairs": 12,
+      "original_correct": 10,
+      "changed_correct": 0,
+      "both_correct": 0,
+      "retained_original_emotion": 11
+    },
+    "negation": {
+      "pairs": 12,
+      "original_correct": 8,
+      "changed_correct": 0,
+      "both_correct": 0,
+      "retained_original_emotion": 7
+    }
+  },
+  "challenge": {
+    "samples": 48,
+    "correct": 35,
+    "accuracy": 0.7291666666666666,
+    "macro_f1": 0.6659226190476191,
+    "accepted": 48,
+    "coverage": 1.0,
+    "accepted_accuracy": 0.7291666666666666,
+    "expected_rejects": 3,
+    "correct_rejects": 0,
+    "false_rejects": 0,
+    "per_label": {
+      "joy": {
+        "support": 3,
+        "correct": 3,
+        "f1": 0.75
+      },
+      "satisfaction": {
+        "support": 3,
+        "correct": 3,
+        "f1": 1.0
+      },
+      "anticipation": {
+        "support": 3,
+        "correct": 1,
+        "f1": 0.5
+      },
+      "being_moved": {
+        "support": 3,
+        "correct": 2,
+        "f1": 0.6666666666666666
+      },
+      "affection": {
+        "support": 3,
+        "correct": 0,
+        "f1": 0.0
+      },
+      "calm": {
+        "support": 3,
+        "correct": 3,
+        "f1": 0.8571428571428571
+      },
+      "sadness": {
+        "support": 3,
+        "correct": 3,
+        "f1": 0.6666666666666666
+      },
+      "anxiety": {
+        "support": 3,
+        "correct": 3,
+        "f1": 0.75
+      },
+      "anger": {
+        "support": 3,
+        "correct": 3,
+        "f1": 1.0
+      },
+      "hurt_unfairness": {
+        "support": 3,
+        "correct": 3,
+        "f1": 0.75
+      },
+      "loneliness": {
+        "support": 3,
+        "correct": 3,
+        "f1": 0.8571428571428571
+      },
+      "guilt": {
+        "support": 3,
+        "correct": 1,
+        "f1": 0.5
+      },
+      "surprise": {
+        "support": 3,
+        "correct": 3,
+        "f1": 1.0
+      },
+      "confusion": {
+        "support": 3,
+        "correct": 3,
+        "f1": 0.8571428571428571
+      },
+      "no_clear_emotion": {
+        "support": 3,
+        "correct": 1,
+        "f1": 0.5
+      },
+      "uncertain": {
+        "support": 3,
+        "correct": 0,
+        "f1": 0.0
+      }
+    },
+    "confusions": [
+      {
+        "expected": "guilt",
+        "predicted": "hurt_unfairness",
+        "count": 2
+      },
+      {
+        "expected": "uncertain",
+        "predicted": "sadness",
+        "count": 2
+      },
+      {
+        "expected": "anticipation",
+        "predicted": "calm",
+        "count": 1
+      },
+      {
+        "expected": "anticipation",
+        "predicted": "anxiety",
+        "count": 1
+      },
+      {
+        "expected": "being_moved",
+        "predicted": "sadness",
+        "count": 1
+      },
+      {
+        "expected": "affection",
+        "predicted": "joy",
+        "count": 1
+      },
+      {
+        "expected": "affection",
+        "predicted": "being_moved",
+        "count": 1
+      },
+      {
+        "expected": "affection",
+        "predicted": "loneliness",
+        "count": 1
+      },
+      {
+        "expected": "no_clear_emotion",
+        "predicted": "joy",
+        "count": 1
+      },
+      {
+        "expected": "no_clear_emotion",
+        "predicted": "anxiety",
+        "count": 1
+      },
+      {
+        "expected": "uncertain",
+        "predicted": "confusion",
+        "count": 1
+      }
+    ]
+  }
+}
